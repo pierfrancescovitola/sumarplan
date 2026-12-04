@@ -1,0 +1,23 @@
+{
+  "app.name": "Sumarplan",
+  "app.tagline": "AI-powered summer planning for Icelandic families",
+  "nav.planner": "My planner",
+  "nav.courses": "Courses",
+  "nav.notifications": "Notifications",
+  "nav.admin": "Admin",
+  "nav.how": "How it works",
+  "footer.disclaimer": "Sumarplan does not take payments or register children. Always confirm details with the provider before registering.",
+  "footer.prototype": "University prototype · Data season {season}",
+  "register.button": "Register",
+  "register.providerPage": "Provider's registration page",
+  "register.noLink": "No registration link published",
+  "register.confirmTitle": "Did you complete the registration?",
+  "register.yes": "Yes, I registered",
+  "register.waitlist": "I joined the waitlist",
+  "register.notYet": "Not yet",
+  "report.title": "Report incorrect information",
+  "plans.generate": "Generate plans",
+  "plans.regenerateGaps": "Fill gaps only",
+  "plans.apply": "Use this plan",
+  "gaps.title": "Uncovered time"
+}

@@ -1,0 +1,70 @@
+import Link from "next/link";
+import { CalendarDays, Clock, MapPin, Users, Wallet } from "lucide-react";
+import type { CourseRow } from "@/lib/queries";
+import { describeEligibility } from "@/lib/domain/eligibility";
+import { GROUPS, categoryName, groupOf } from "@/lib/domain/groups";
+import { englishName } from "@/i18n/sourceText";
+import { GroupIcon, StatusPill } from "@/components/ui";
+import { SaveButton } from "./SaveButton";
+import * as fmt from "@/lib/format";
+
+export function priceRange(min: number | null, max: number | null): string {
+  if (min == null) return "Price not published";
+  if (min === max) return fmt.isk(min);
+  return `From ${fmt.isk(min)}`;
+}
+
+export function CourseCard({ row, saved }: { row: CourseRow; saved: boolean }) {
+  const { course: c, provider: p, firstDate, lastDate, minPrice, maxPrice, times, status } = row;
+  const g = groupOf(c.category);
+  const subtitle = englishName(c);
+  const ages = describeEligibility(c);
+  return (
+    <article className="group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-slate-200/70">
+      <div className={`relative flex h-28 items-end justify-between overflow-hidden p-4 ${GROUPS[g].tint}`}>
+        {c.imageUrl && c.imageLicense ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- provider-hosted photo with a recorded reuse licence */}
+            <img src={c.imageUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+            <span className="absolute bottom-1 right-2 text-[9px] text-white/90 drop-shadow">{c.imageCredit ? `© ${c.imageCredit}` : c.imageLicense}</span>
+          </>
+        ) : (
+          <GroupIcon group={g} className="absolute right-5 top-5 h-16 w-16 opacity-20" />
+        )}
+        <span className="relative rounded-full bg-white/85 px-2.5 py-1 text-xs font-semibold">{categoryName(c.category)}</span>
+        <div className="absolute right-3 top-3 z-10">
+          <SaveButton courseId={c.id} saved={saved} />
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="line-clamp-2 font-semibold leading-snug text-slate-900 group-hover:text-fjord-700">
+          <Link href={`/courses/${c.id}`} className="after:absolute after:inset-0">{c.name}</Link>
+        </h3>
+        {subtitle && <p className="line-clamp-1 text-sm text-slate-500">{subtitle}</p>}
+        <p className="mt-1 flex items-center gap-1 text-sm text-slate-600">
+          <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="truncate">{p.name}{c.municipality ? ` · ${c.municipality}` : ""}</span>
+        </p>
+        <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm text-slate-700">
+          <Fact icon={Users} label="Ages">{ages ?? "Ages not published"}</Fact>
+          <Fact icon={Wallet} label="Price">{priceRange(minPrice, maxPrice)}</Fact>
+          <Fact icon={CalendarDays} label="Dates">{firstDate ? fmt.dateRange(firstDate, lastDate) : "Dates not published"}</Fact>
+          <Fact icon={Clock} label="Hours">{times.length ? (times.length > 1 ? `${times[0]} +${times.length - 1}` : times[0]) : "Hours not published"}</Fact>
+        </dl>
+        <div className="mt-auto pt-4">
+          <StatusPill status={status} />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function Fact({ icon: I, label, children }: { icon: typeof Users; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-start gap-1.5">
+      <dt className="sr-only">{label}</dt>
+      <I className="mt-[3px] h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+      <dd className="leading-snug">{children}</dd>
+    </div>
+  );
+}

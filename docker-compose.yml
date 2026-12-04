@@ -1,0 +1,16 @@
+# Local PostgreSQL for running the web app and the background worker as separate processes.
+#   docker compose up -d
+#   DATABASE_URL=postgres://sumarplan:sumarplan@localhost:5432/sumarplan
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: sumarplan
+      POSTGRES_PASSWORD: sumarplan
+      POSTGRES_DB: sumarplan
+    ports:
+      - "5432:5432"
+    volumes:
+      - sumarplan-pg:/var/lib/postgresql/data
+volumes:
+  sumarplan-pg:

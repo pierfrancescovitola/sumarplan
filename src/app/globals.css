@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  /* Fjord: deep North-Atlantic blue-green; Sand: warm summer accent */
+  --color-fjord-50: #eef7f8;
+  --color-fjord-100: #d5ecef;
+  --color-fjord-200: #aed9df;
+  --color-fjord-300: #7dbfc9;
+  --color-fjord-400: #4a9eab;
+  --color-fjord-500: #2f8290;
+  --color-fjord-600: #236876;
+  --color-fjord-700: #1f5561;
+  --color-fjord-800: #1d4751;
+  --color-fjord-900: #1b3c45;
+  --color-fjord-950: #0d262d;
+  --color-sand-50: #fdf8ef;
+  --color-sand-100: #f9edd6;
+  --color-sand-200: #f2d8a9;
+  --color-sand-300: #e9bd73;
+  --color-sand-400: #e09f45;
+  --color-sand-500: #d7852a;
+}
+
+:root {
+  --background: #fbfaf7;
+  --foreground: #14232a;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.hatched {
+  background-image: repeating-linear-gradient(135deg, rgb(148 163 184 / 0.18) 0 6px, transparent 6px 12px);
+}
+
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Hide scrollbars on horizontal chip rails while keeping them scrollable. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
