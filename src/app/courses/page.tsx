@@ -85,8 +85,8 @@ export default async function CoursesPage(props: PageProps<"/courses">) {
             {rows.length} {rows.length === 1 ? "activity" : "activities"}
           </p>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {rows.map((r) => (
-              <CourseCard key={r.course.id} row={r} saved={saved.includes(r.course.id)} />
+            {rows.map((r, i) => (
+              <CourseCard key={r.course.id} row={r} saved={saved.includes(r.course.id)} eager={i < 4} />
             ))}
           </div>
         </section>

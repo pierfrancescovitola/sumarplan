@@ -24,7 +24,8 @@ export function cardPhotos(c: CourseRow["course"], providerName: string): CardPh
   return [{ src: c.imageUrl, kind: "provider", credit: c.imageCredit ?? providerName }, generic];
 }
 
-export function CourseCard({ row, saved }: { row: CourseRow; saved: boolean }) {
+/** eager: load the photo immediately – set it on the cards in the first row of a list (above the fold). */
+export function CourseCard({ row, saved, eager = false }: { row: CourseRow; saved: boolean; eager?: boolean }) {
   const { course: c, provider: p, firstDate, lastDate, minPrice, maxPrice, times, status } = row;
   const g = groupOf(c.category);
   const subtitle = englishName(c);
@@ -32,7 +33,7 @@ export function CourseCard({ row, saved }: { row: CourseRow; saved: boolean }) {
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-slate-200/70">
       <div className={`relative flex h-28 items-end justify-between overflow-hidden p-4 ${GROUPS[g].tint}`}>
-        <CourseImage photos={cardPhotos(c, p.name)} group={g} alt={`Photo from ${p.name}`} />
+        <CourseImage photos={cardPhotos(c, p.name)} group={g} alt={`Photo from ${p.name}`} eager={eager} />
         <span className="relative rounded-full bg-white/85 px-2.5 py-1 text-xs font-semibold">{categoryName(c.category)}</span>
         <div className="absolute right-3 top-3 z-10">
           <SaveButton courseId={c.id} saved={saved} />

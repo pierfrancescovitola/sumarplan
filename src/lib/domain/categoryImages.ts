@@ -30,7 +30,7 @@ export const CATEGORY_IMAGES: Record<Exclude<Category, "other">, CategoryImage> 
   chess: { src: "/images/categories/chess.webp", credit: "Aleksandr Utkin / RIA Novosti", license: "CC BY 4.0", sourceUrl: `${C}Childrens_gamed_on_chess_on_Strastnoy_Boulevard.jpg` },
   horse_riding: { src: "/images/categories/horse_riding.webp", credit: "Marek Ślusarczyk (Tupungato)", license: "CC BY 3.0", sourceUrl: `${C}10_Iceland_tourism_-_Icelandic_horses_ride_in_Iceland,_horseback_riding_tourists.jpg` },
   sailing: { src: "/images/categories/sailing.webp", credit: "Isles Yacht Club", license: "CC BY 2.0", sourceUrl: `${C}Kids_Camp_2013_._(9041628365).jpg` },
-  nature: { src: "/images/categories/nature.webp", credit: "BLM Utah", license: "Public domain", sourceUrl: `${C}Get_the_kids_outdoors_(18053276540).jpg` },
+  nature: { src: "/images/categories/nature-hiking.webp", credit: "Steve Redman / NPS", license: "Public domain", sourceUrl: `${C}Adrie_and_Evan_Redman_hiking_up_1st_Burroughs._(a258d4daf54342869660b855318651da).JPG` },
   arts: { src: "/images/categories/arts.webp", credit: "Sam Hood", license: "Public domain", sourceUrl: `${C}Primary_school_art_class,_n.d.,_by_Sam_Hood_(6094300269).jpg` },
   music: { src: "/images/categories/music.webp", credit: "John Collier Jr.", license: "Public domain", sourceUrl: `${C}All_the_family_of_Jewal_Mazique_take_music_lessons.jpg` },
   theatre: { src: "/images/categories/theatre.webp", credit: "U.S. Navy / Brian A. Goyak", license: "Public domain", sourceUrl: `${C}US_Navy_110718-N-QD416-407_Hospital_Corpsman_2nd_Class_Paola_Foxhoven,_from_Guayaquil,_Ecuador,_watches_children_dance.jpg` },

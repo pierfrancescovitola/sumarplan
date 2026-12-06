@@ -17,7 +17,7 @@ export type CardPhoto = {
  * illustration (tint + icon). A broken or missing file moves to the next step, so a card never
  * shows a broken image. Fills its parent (which sets the size); cropped with object-cover.
  */
-export function CourseImage({ photos, group, alt }: { photos: CardPhoto[]; group: GroupKey; alt: string }) {
+export function CourseImage({ photos, group, alt, eager = false }: { photos: CardPhoto[]; group: GroupKey; alt: string; eager?: boolean }) {
   const [failed, setFailed] = useState(0);
   const photo = photos[failed];
   if (!photo) return <GroupIcon group={group} className="absolute right-5 top-5 h-16 w-16 opacity-20" />;
@@ -28,6 +28,7 @@ export function CourseImage({ photos, group, alt }: { photos: CardPhoto[]; group
         src={photo.src}
         alt={photo.kind === "provider" ? alt : ""}
         fill
+        loading={eager ? "eager" : "lazy"}
         sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
         className="object-cover transition duration-300 group-hover:scale-[1.03]"
         onError={() => setFailed((n) => n + 1)}
