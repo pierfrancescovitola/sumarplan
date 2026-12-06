@@ -3,11 +3,11 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Archive, BellRing, SearchX } from "lucide-react";
 import { catalogueStatuses, getSeasonMode } from "@/lib/season";
-import { listCourses, listMunicipalities } from "@/lib/queries";
+import { listActivities, listMunicipalities } from "@/lib/queries";
 import { isGroup } from "@/lib/domain/groups";
 import { getSavedCourseIds, setSeason } from "@/app/actions";
 import { EmptyState, btn } from "@/components/ui";
-import { CourseCard } from "@/components/courses/CourseCard";
+import { CourseCard, savedState } from "@/components/courses/CourseCard";
 import { ExploreFilters } from "@/components/courses/ExploreFilters";
 import { summerWeeks } from "@/lib/format";
 
@@ -25,7 +25,7 @@ export default async function CoursesPage(props: PageProps<"/courses">) {
   const weeks = summerWeeks(mode.season);
   const values = { q: one("q")?.slice(0, 80), group: isGroup(group) ? group : undefined, age: age ? String(age) : undefined, area: one("area") || one("municipality"), week: weeks.some((w) => w.value === week) ? week : undefined };
   const [rows, municipalities, saved] = await Promise.all([
-    listCourses({
+    listActivities({
       q: values.q || undefined,
       group: values.group,
       municipality: values.area || undefined,
@@ -86,7 +86,7 @@ export default async function CoursesPage(props: PageProps<"/courses">) {
           </p>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {rows.map((r, i) => (
-              <CourseCard key={r.course.id} row={r} saved={saved.includes(r.course.id)} eager={i < 4} />
+              <CourseCard key={r.course.id} row={r} {...savedState(r, saved)} eager={i < 4} />
             ))}
           </div>
         </section>

@@ -133,8 +133,8 @@ export const COURSE_DESCRIPTIONS_2026: CourseDescription[] = [
   },
 
   // ------------------------------------------------------------------ Hafnarborg
-  hafnarborg("6-9", "9 a.m.–12 p.m."),
-  hafnarborg("10-12", "1–4 p.m."),
+  hafnarborg("6-9", "9:00–12:00"),
+  hafnarborg("10-12", "13:00–16:00"),
 
   // ------------------------------------------------------------------ Gerðarsafn
   {

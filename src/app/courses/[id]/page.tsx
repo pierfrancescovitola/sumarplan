@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeft, CalendarDays, ChevronDown, Clock, Languages, MapPin, Users, Wallet } from "lucide-react";
 import { config } from "@/lib/config";
-import { getCourse, listCourses } from "@/lib/queries";
+import { getCourse, listActivities, listGroupVariants } from "@/lib/queries";
+import { variantLabels } from "@/lib/domain/activityGroups";
 import { getChildStatuses, getMyChildrenLite, getSavedCourseIds } from "@/app/actions";
 import { catalogueStatuses, modeFor } from "@/lib/season";
 import { describeEligibility } from "@/lib/domain/eligibility";
@@ -14,14 +15,14 @@ import { en, englishName } from "@/i18n/sourceText";
 import { Card, GroupTile, StatusPill } from "@/components/ui";
 import { CourseActionsProvider, RegisterCard, SessionButtons, type SessionOption } from "@/components/courses/CourseActions";
 import { SaveButton } from "@/components/courses/SaveButton";
-import { CourseCard } from "@/components/courses/CourseCard";
+import { CourseCard, savedState } from "@/components/courses/CourseCard";
 import { ReportForm, VerifyNowButton } from "@/components/CourseTools";
 import * as fmt from "@/lib/format";
 
 export async function generateMetadata(props: PageProps<"/courses/[id]">): Promise<Metadata> {
   await connection();
   const data = await getCourse(Number((await props.params).id));
-  return { title: data?.course.name ?? "Activity" };
+  return { title: data ? data.course.groupName ?? data.course.name : "Activity" };
 }
 
 const WEEKDAY = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -63,7 +64,11 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
   const unavailable = isUnavailable(status);
   const g = groupOf(c.category);
   const ages = describeEligibility(c);
-  const subtitle = englishName(c);
+  // Variants of a grouped activity are shown under the group's name; the page is the chosen variant.
+  const title = c.groupName ?? c.name;
+  const subtitle = c.groupName ? c.groupNameEn : englishName(c);
+  const variants = c.groupKey ? await listGroupVariants(c.groupKey) : [];
+  const labels = variantLabels(variants);
   const times = [...new Set(sessions.filter((s) => s.startTime && s.endTime).map((s) => `${s.startTime}–${s.endTime}`))];
   const prices = sessions.map((s) => s.priceIsk).filter((x): x is number => x != null);
   const dated = sessions.filter((s) => s.startDate);
@@ -71,8 +76,8 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
 
   // Similar activities: same interest group, same season, overlapping ages – bookable ones first.
   const mode = modeFor(season);
-  const similar = (await listCourses({ group: g, statuses: catalogueStatuses(mode), season, historicalMode: mode.historical }))
-    .filter((r) => r.course.id !== c.id)
+  const similar = (await listActivities({ group: g, statuses: catalogueStatuses(mode), season, historicalMode: mode.historical }))
+    .filter((r) => r.course.id !== c.id && (!c.groupKey || r.course.groupKey !== c.groupKey))
     .filter((r) => c.ageMin == null || r.course.ageMax == null || r.course.ageMax >= c.ageMin)
     .filter((r) => c.ageMax == null || r.course.ageMin == null || r.course.ageMin <= c.ageMax)
     .sort((a, b) => Number(isUnavailable(a.status)) - Number(isUnavailable(b.status)))
@@ -98,7 +103,7 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
               <GroupTile group={g} size="lg" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-slate-500">{categoryName(c.category)}</p>
-                <h1 className="text-3xl font-semibold leading-tight tracking-tight text-slate-900">{c.name}</h1>
+                <h1 className="text-3xl font-semibold leading-tight tracking-tight text-slate-900">{title}</h1>
                 {subtitle && <p className="mt-0.5 text-lg text-slate-500">{subtitle}</p>}
                 <p className="mt-2 text-slate-700">{p.name}</p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -140,6 +145,30 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
               <Fact icon={Wallet} label="Price">{prices.length ? (Math.min(...prices) === Math.max(...prices) ? fmt.isk(prices[0]) : `${fmt.isk(Math.min(...prices))} – ${fmt.isk(Math.max(...prices))}`) : "Not published"}</Fact>
               <Fact icon={CalendarDays} label="Sessions">{sessions.length || "None published"}</Fact>
             </dl>
+
+            {variants.length > 1 && (
+              <section aria-labelledby="options-heading">
+                <h2 id="options-heading" className="text-xl font-semibold text-slate-900">Choose an option</h2>
+                <p className="mt-1 text-sm text-slate-600">This activity runs for different age groups or hours. Pick one to see its weeks and prices.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {variants.map((v, i) => {
+                    const active = v.course.id === c.id;
+                    return (
+                      <Link
+                        key={v.course.id}
+                        href={`/courses/${v.course.id}`}
+                        scroll={false}
+                        aria-current={active ? "page" : undefined}
+                        className={`rounded-2xl px-4 py-2.5 text-sm ring-1 transition ${active ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-200 hover:ring-slate-400"}`}
+                      >
+                        <span className="block font-semibold">{labels[i]}</span>
+                        <span className={`block text-xs ${active ? "text-white/75" : "text-slate-500"}`}>{v.minPrice != null ? `From ${fmt.isk(v.minPrice)}` : "Price not published"}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {c.details ? (
               <section className="max-w-3xl">
@@ -269,7 +298,7 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
           <section id="similar" className="scroll-mt-24">
             <h2 className="text-xl font-semibold text-slate-900">{unavailable ? "Similar activities" : "You might also like"}</h2>
             <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {similar.map((r) => <CourseCard key={r.course.id} row={r} saved={saved.includes(r.course.id)} />)}
+              {similar.map((r) => <CourseCard key={r.course.id} row={r} {...savedState(r, saved)} />)}
             </div>
           </section>
         )}

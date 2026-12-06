@@ -359,11 +359,12 @@ export async function seedAll(opts: { fictional: boolean }) {
   const curated = await importCuratedOffline("summer-2026");
   const providerImages = await applyProviderImages(db);
   const descriptions = await applyCourseDescriptions(db);
+  const grouped = await applyCourseGroups(db);
   let demo = 0;
   let removed = 0;
   if (opts.fictional) demo = await seedDemo(db);
   else removed = await removeFictionalDemo(db);
-  return { sources: SOURCE_SEEDS.length, curated, providerImages, descriptions, demoCourses: demo, removedFictional: removed, dedupeKeys: keys };
+  return { sources: SOURCE_SEEDS.length, curated, providerImages, descriptions, grouped, demoCourses: demo, removedFictional: removed, dedupeKeys: keys };
 }
 
 /**
@@ -387,6 +388,28 @@ export async function applyCourseDescriptions(db: DB): Promise<number> {
         .where(and(eq(schema.courses.providerId, provider.id), eq(schema.courses.season, 2026), eq(schema.courses.name, c.name)))
         .returning({ id: schema.courses.id });
       updated += rows.length;
+    }
+  }
+  return updated;
+}
+
+/**
+ * Mark the variants of one activity (CuratedCourse.group) so Explore shows them as one card.
+ * The key is namespaced by page URL, so groups never merge across providers' pages.
+ */
+export async function applyCourseGroups(db: DB): Promise<number> {
+  const { CURATED_2026 } = await import("../../data/curated/summer-2026");
+  let updated = 0;
+  for (const page of CURATED_2026) {
+    for (const c of page.courses) {
+      const [provider] = await db.select({ id: schema.providers.id }).from(schema.providers).where(eq(schema.providers.name, c.provider ?? page.provider));
+      if (!provider) continue;
+      const rows = await db
+        .update(schema.courses)
+        .set(c.group ? { groupKey: `${page.url}#${c.group.key}`, groupName: c.group.name, groupNameEn: c.group.nameEn ?? null } : { groupKey: null, groupName: null, groupNameEn: null })
+        .where(and(eq(schema.courses.providerId, provider.id), eq(schema.courses.season, 2026), eq(schema.courses.name, c.name)))
+        .returning({ id: schema.courses.id });
+      if (c.group) updated += rows.length;
     }
   }
   return updated;

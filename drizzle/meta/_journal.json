@@ -43,6 +43,13 @@
       "when": 1796599515050,
       "tag": "0005_course_descriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796600337689,
+      "tag": "0006_activity_groups",
+      "breakpoints": true
     }
   ]
 }

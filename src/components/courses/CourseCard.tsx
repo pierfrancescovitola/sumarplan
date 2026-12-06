@@ -24,8 +24,17 @@ export function cardPhotos(c: CourseRow["course"], providerName: string): CardPh
   return [{ src: c.imageUrl, kind: "provider", credit: c.imageCredit ?? providerName }, generic];
 }
 
+/**
+ * For a grouped activity card: saved if any variant is, and the heart toggles that variant (or the
+ * first one) – a saved choice stays per variant.
+ */
+export function savedState(row: CourseRow & { variants?: CourseRow[] }, saved: number[]): { saved: boolean; saveCourseId: number } {
+  const hit = (row.variants ?? [row]).find((v) => saved.includes(v.course.id));
+  return { saved: !!hit, saveCourseId: hit?.course.id ?? row.course.id };
+}
+
 /** eager: load the photo immediately – set it on the cards in the first row of a list (above the fold). */
-export function CourseCard({ row, saved, eager = false }: { row: CourseRow; saved: boolean; eager?: boolean }) {
+export function CourseCard({ row, saved, saveCourseId, eager = false }: { row: CourseRow; saved: boolean; saveCourseId?: number; eager?: boolean }) {
   const { course: c, provider: p, firstDate, lastDate, minPrice, maxPrice, times, status } = row;
   const g = groupOf(c.category);
   const subtitle = englishName(c);
@@ -36,7 +45,7 @@ export function CourseCard({ row, saved, eager = false }: { row: CourseRow; save
         <CourseImage photos={cardPhotos(c, p.name)} group={g} alt={`Photo from ${p.name}`} eager={eager} />
         <span className="relative rounded-full bg-white/85 px-2.5 py-1 text-xs font-semibold">{categoryName(c.category)}</span>
         <div className="absolute right-3 top-3 z-10">
-          <SaveButton courseId={c.id} saved={saved} />
+          <SaveButton courseId={saveCourseId ?? c.id} saved={saved} />
         </div>
       </div>
       <div className="flex flex-1 flex-col p-4">

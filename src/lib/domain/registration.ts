@@ -56,6 +56,12 @@ export function courseStatus(
   return all[0];
 }
 
+/** Best of several statuses, by the same ranking as courseStatus (used for grouped activities). */
+export function bestStatus(statuses: RegistrationStatus[]): RegistrationStatus {
+  const rank = (s: RegistrationStatus) => (s.state === "archived" ? -1 : RANK.indexOf(s.state));
+  return [...statuses].sort((a, b) => rank(a) - rank(b))[0] ?? { state: "unknown", label: "Availability unknown" };
+}
+
 export function isUnavailable(st: RegistrationStatus): boolean {
   return st.state === "sold_out" || st.state === "closed" || st.state === "cancelled";
 }

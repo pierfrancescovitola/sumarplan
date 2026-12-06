@@ -167,6 +167,14 @@ export const courses = pgTable(
      */
     summary: text("summary"),
     details: text("details"),
+    /**
+     * Activity group: variants of the same experience (different ages, hours or weeks) share a key
+     * and a display name. Explore shows one card per group; each variant keeps its own eligibility
+     * and sessions, so planning and filters work per variant. Null = the course stands alone.
+     */
+    groupKey: text("group_key"),
+    groupName: text("group_name"),
+    groupNameEn: text("group_name_en"),
     category: text("category"), // normalised taxonomy, see lib/domain/categories.ts
     municipality: text("municipality"),
     venue: text("venue"),

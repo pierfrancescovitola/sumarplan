@@ -41,6 +41,12 @@ export type CuratedCourse = {
   registrationUrl?: Q<string> & { kind: "course" | "provider" };
   season?: Q<number>;
   sessions: CuratedSession[];
+  /**
+   * Variants of one activity (same experience, different age group, hours or weeks) share a group:
+   * Explore shows them as one card and the activity page lets parents pick the variant. Each variant
+   * stays its own course with its own eligibility and sessions. Applied by the seed (courses.group_*).
+   */
+  group?: { key: string; name: string; nameEn?: string };
   /** Curator's notes on ambiguity – shown in the admin dashboard and the evaluation report. */
   notes?: string[];
 };
