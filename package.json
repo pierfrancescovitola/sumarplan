@@ -19,7 +19,8 @@
     "eval:ai": "tsx scripts/eval-ai.ts",
     "e2e": "tsx scripts/dev/e2e.ts",
     "data:quality": "tsx scripts/data-quality.ts",
-    "plans:quality": "tsx scripts/plan-quality.ts"
+    "plans:quality": "tsx scripts/plan-quality.ts",
+    "openai:check": "tsx scripts/openai-check.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.13.0",
@@ -30,6 +31,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^1.84.0",
     "next": "16.4.6",
+    "openai": "^7.71.0",
     "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
