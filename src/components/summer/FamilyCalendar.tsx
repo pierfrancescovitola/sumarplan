@@ -14,6 +14,7 @@ import { GroupIcon, btn } from "@/components/ui";
 import { HOLIDAY_NAME, addDays, blockStyle, dayRun, fmtDay, fmtRange, isk, isoWeekNo, laneModel, type LaneModel } from "./calendarUtils";
 import { Panel, type Drawer } from "./panels";
 import { SeasonStrip } from "./SeasonStrip";
+import { Suggestions } from "./Suggestions";
 
 export function FamilyCalendar({ fam, selected, demo, notice }: { fam: Fam; selected: number | "all"; demo: boolean; notice: string | null }) {
   const kids = selected === "all" ? fam.children : fam.children.filter((c) => c.id === selected);
@@ -113,7 +114,13 @@ export function FamilyCalendar({ fam, selected, demo, notice }: { fam: Fam; sele
           {kids.map((k) => <SeasonStrip key={k.id} kid={k} weeks={fam.weeks} holidays={holidays} onOpen={setDrawer} compact />)}
         </div>
       ) : (
-        kids[0] && <SeasonStrip kid={kids[0]} weeks={fam.weeks} holidays={holidays} onOpen={setDrawer} />
+        kids[0] && (
+          <>
+            <SeasonStrip kid={kids[0]} weeks={fam.weeks} holidays={holidays} onOpen={setDrawer} />
+            {/* key: ricarica i suggerimenti quando il piano del figlio cambia */}
+            <Suggestions key={`${kids[0].id}:${kids[0].items.map((i) => i.key).join(",")}`} kid={kids[0]} onDone={(m) => m && setToast(m)} />
+          </>
+        )
       )}
 
       {conflicts.length > 0 && (

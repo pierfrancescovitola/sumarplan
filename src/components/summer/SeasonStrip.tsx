@@ -60,7 +60,7 @@ export function SeasonStrip({ kid, weeks, holidays, onOpen, compact }: { kid: Ch
               type="button"
               disabled={state === "out" || state === "away"}
               onClick={() => onOpen({ type: "week", kid, week })}
-              title={`Week ${isoWeekNo(week)} · ${fmtDay(week)} · ${STATE[state].label}`}
+              aria-label={`Week ${isoWeekNo(week)} · ${fmtDay(week)} · ${STATE[state].label}`}
               className={`flex h-10 w-full items-center justify-center rounded-lg text-[11px] font-semibold tabular-nums transition enabled:hover:brightness-95 enabled:hover:ring-2 enabled:hover:ring-fjord-400 ${STATE[state].cls}`}
             >
               {isoWeekNo(week)}

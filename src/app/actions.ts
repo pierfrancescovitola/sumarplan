@@ -458,6 +458,63 @@ export async function weekAlternatives(childId: number, weekStart: string, repla
   });
 }
 
+export type SuggestionView = AlternativeView & { week: string; lat: number | null; lng: number | null; venue: string | null };
+
+/**
+ * Suggerimenti per le settimane ancora aperte di un figlio (lista + mappa nella vista per figlio).
+ * Riusa lo stesso filtro dell'ottimizzatore di weekAlternatives: età, orari, viaggi, distanza.
+ */
+export async function childSuggestions(
+  childId: number,
+  weeks: string[],
+): Promise<{ home: { lat: number; lng: number } | null; items: SuggestionView[] } | { error: string }> {
+  const own = await getOwnChild(childId);
+  if (!own) return { error: "Not allowed." };
+  const mondays = [...new Set(weeks.filter(isValidDate).map((w) => mondayOf(w)))].sort().slice(0, 8);
+  const input = await buildOptimizerInput(own.child.id, { keepPlanned: true });
+  if (!input) return { error: "Not found." };
+  const picked: { item: PlanItem; interestMatch: boolean; coversPct: number; week: string }[] = [];
+  const seen = new Set<number>();
+  for (const w of mondays) {
+    for (const a of findWeekAlternatives(input, w, { limit: 4 })) {
+      if (!a.item.sessionId || seen.has(a.item.sessionId)) continue;
+      seen.add(a.item.sessionId);
+      picked.push({ ...a, week: w });
+    }
+  }
+  const db = await getDb();
+  const ids = [...new Set(picked.map((p) => p.item.courseId!).filter(Boolean))];
+  const names = ids.length ? await db.select({ id: schema.courses.id, name: schema.courses.name, nameEn: schema.courses.nameEn }).from(schema.courses).where(inArray(schema.courses.id, ids)) : [];
+  const loc = new Map(input.candidates.map((c) => [c.sessionId, c.location]));
+  return {
+    home: input.child.home,
+    items: picked.map(({ item, interestMatch, coversPct, week }) => {
+      const n = names.find((x) => x.id === item.courseId);
+      const l = loc.get(item.sessionId!) ?? null;
+      return {
+        sessionId: item.sessionId!,
+        courseId: item.courseId!,
+        title: item.title,
+        subtitle: n ? englishName(n) : null,
+        provider: item.provider,
+        category: item.category,
+        startDate: item.startDate,
+        endDate: item.endDate,
+        startTime: item.startTime,
+        endTime: item.endTime,
+        priceIsk: item.priceIsk,
+        travelMinutes: item.travelMinutes,
+        interestMatch,
+        coversPct,
+        week,
+        lat: l?.lat ?? null,
+        lng: l?.lng ?? null,
+        venue: l?.label ?? null,
+      };
+    }),
+  };
+}
+
 /** Add a session as a suggestion, optionally replacing another suggested (not confirmed) one. */
 export async function addToPlan(childId: number, sessionId: number, replaceSessionId?: number | null): Promise<ActionState> {
   const own = await getOwnChild(childId);

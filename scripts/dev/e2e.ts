@@ -89,6 +89,11 @@ async function desktop(b: Browser) {
   await p.waitForURL(/\/summer\?welcome=1/, { timeout: 60000 });
   await settled(p);
   check(await p.getByText("Your plan is ready").waitFor({ timeout: 15000 }).then(() => true, () => false), "welcome message after creating the plan");
+  check((await p.locator("h1:visible").innerText()).includes("Sóla"), "opens on the first child's summer");
+  check(await p.getByText(/summer weeks sorted/).first().isVisible(), "season strip shows covered weeks");
+  check(await p.getByRole("heading", { name: /Fits Sóla’s open weeks/ }).isVisible(), "suggestions for open weeks (list + map)");
+  await shot(p, "d06a-summer-child");
+  await go(p, "/summer?child=all");
   check((await p.locator("h1:visible").innerText()).includes("family"), "family calendar heading");
   const suggested = await p.locator("button[title]:visible").count();
   check(suggested > 0, `calendar shows suggested activities (${suggested})`);
@@ -101,7 +106,7 @@ async function desktop(b: Browser) {
 
   // 3. One child: confirm a suggestion (simulated registration)
   await p.getByRole("link", { name: /^Sóla/ }).click();
-  await p.waitForURL(/child=/);
+  await p.waitForURL(/child=\d/);
   await settled(p);
   const childId = new URL(p.url()).searchParams.get("child");
   const costCard = () => p.locator("dl > div", { hasText: "Confirmed cost" }).innerText();
@@ -165,8 +170,13 @@ async function desktop(b: Browser) {
   await p.locator("button[title]:visible:not(:has([aria-label=Confirmed]))").first().click();
   await p.getByRole("button", { name: "Remove" }).click();
   await p.getByRole("dialog").waitFor({ state: "detached" });
-  await p.waitForTimeout(800);
-  check((await p.locator("button[title]:visible").count()) < before, "removed a suggestion");
+  // Attende il refresh del calendario (fino a 5 s) invece di un'attesa fissa.
+  let after = before;
+  for (let t = 0; t < 25 && after >= before; t++) {
+    await p.waitForTimeout(200);
+    after = await p.locator("button[title]:visible").count();
+  }
+  check(after < before, `removed a suggestion (${before} → ${after})`);
   // Edit the child's profile from the calendar
   await p.getByRole("button", { name: /Edit Sóla’s profile/ }).click();
   await p.getByRole("dialog").waitFor();
