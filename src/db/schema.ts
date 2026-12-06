@@ -160,6 +160,13 @@ export const courses = pgTable(
     imageLicense: text("image_license"),
     imageSourceUrl: text("image_source_url"),
     description: text("description"),
+    /**
+     * English card summary (10–20 words) and activity details (50–80 words), written from the
+     * provider's own page – see data/curated/descriptions-2026.ts. Details take precedence over
+     * `description` on the activity page.
+     */
+    summary: text("summary"),
+    details: text("details"),
     category: text("category"), // normalised taxonomy, see lib/domain/categories.ts
     municipality: text("municipality"),
     venue: text("venue"),

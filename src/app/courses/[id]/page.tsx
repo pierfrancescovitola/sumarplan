@@ -141,10 +141,18 @@ export default async function CoursePage(props: PageProps<"/courses/[id]">) {
               <Fact icon={CalendarDays} label="Sessions">{sessions.length || "None published"}</Fact>
             </dl>
 
-            {c.description && (
-              <p className="max-w-3xl text-lg leading-relaxed text-slate-700">
-                <Translated value={c.description} />
-              </p>
+            {c.details ? (
+              <section className="max-w-3xl">
+                <h2 className="text-xl font-semibold text-slate-900">About this activity</h2>
+                <p className="mt-2 text-lg leading-relaxed text-slate-700">{c.details}</p>
+                <p className="mt-1 text-xs text-slate-500">Summarised in English from the provider’s published description.</p>
+              </section>
+            ) : (
+              c.description && (
+                <p className="max-w-3xl text-lg leading-relaxed text-slate-700">
+                  <Translated value={c.description} />
+                </p>
+              )
             )}
 
             <section>

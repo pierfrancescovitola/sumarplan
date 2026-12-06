@@ -358,11 +358,38 @@ export async function seedAll(opts: { fictional: boolean }) {
   const { importCuratedOffline } = await import("@/lib/jobs/run");
   const curated = await importCuratedOffline("summer-2026");
   const providerImages = await applyProviderImages(db);
+  const descriptions = await applyCourseDescriptions(db);
   let demo = 0;
   let removed = 0;
   if (opts.fictional) demo = await seedDemo(db);
   else removed = await removeFictionalDemo(db);
-  return { sources: SOURCE_SEEDS.length, curated, providerImages, demoCourses: demo, removedFictional: removed, dedupeKeys: keys };
+  return { sources: SOURCE_SEEDS.length, curated, providerImages, descriptions, demoCourses: demo, removedFictional: removed, dedupeKeys: keys };
+}
+
+/**
+ * Attach the English card summary and activity details (data/curated/descriptions-2026.ts) to the
+ * summer 2026 courses. A curated course is found by its provider and name, as the import stores it.
+ */
+export async function applyCourseDescriptions(db: DB): Promise<number> {
+  const { COURSE_DESCRIPTIONS_2026 } = await import("../../data/curated/descriptions-2026");
+  const { CURATED_2026 } = await import("../../data/curated/summer-2026");
+  const byId = new Map(COURSE_DESCRIPTIONS_2026.map((d) => [`${d.page}#${d.key}`, d]));
+  let updated = 0;
+  for (const page of CURATED_2026) {
+    for (const c of page.courses) {
+      const desc = byId.get(`${page.url}#${c.key}`);
+      if (!desc) continue;
+      const [provider] = await db.select({ id: schema.providers.id }).from(schema.providers).where(eq(schema.providers.name, c.provider ?? page.provider));
+      if (!provider) continue;
+      const rows = await db
+        .update(schema.courses)
+        .set({ summary: desc.summary, details: desc.details })
+        .where(and(eq(schema.courses.providerId, provider.id), eq(schema.courses.season, 2026), eq(schema.courses.name, c.name)))
+        .returning({ id: schema.courses.id });
+      updated += rows.length;
+    }
+  }
+  return updated;
 }
 
 /** Attach the providers' own photos (data/curated/images-2026.ts) to their summer 2026 courses. */

@@ -44,6 +44,7 @@ export function CourseCard({ row, saved, eager = false }: { row: CourseRow; save
           <Link href={`/courses/${c.id}`} className="after:absolute after:inset-0">{c.name}</Link>
         </h3>
         {subtitle && <p className="line-clamp-1 text-sm text-slate-500">{subtitle}</p>}
+        {c.summary && <p className="mt-2 line-clamp-3 text-sm leading-snug text-slate-700">{c.summary}</p>}
         <p className="mt-1 flex items-center gap-1 text-sm text-slate-600">
           <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span className="truncate">{p.name}{c.municipality ? ` · ${c.municipality}` : ""}</span>
