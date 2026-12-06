@@ -149,9 +149,11 @@ export const courses = pgTable(
     name: text("name").notNull(), // original name LOC-3
     nameEn: text("name_en"), // optional display translation
     /**
-     * Optional photo of this specific activity. Only set when the provider permits reuse (recorded
-     * in imageLicense, e.g. "CC BY 4.0" or "Permission from provider, 2027-03-01") – otherwise the
-     * category illustration is shown. Never a stock photo presented as the course.
+     * Optional photo of this specific activity, published by its own provider. imageLicense records
+     * the reuse status: a licence or permission, or – for the summer 2026 prototype photos
+     * (data/curated/images-2026.ts) – that reuse is NOT cleared. Courses without one show a generic
+     * category photo labelled "Illustrative photo" (lib/domain/categoryImages.ts). Never a stock
+     * photo presented as the course.
      */
     imageUrl: text("image_url"),
     imageCredit: text("image_credit"),

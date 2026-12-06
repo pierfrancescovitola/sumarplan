@@ -4,14 +4,24 @@ import type { CourseRow } from "@/lib/queries";
 import { describeEligibility } from "@/lib/domain/eligibility";
 import { GROUPS, categoryName, groupOf } from "@/lib/domain/groups";
 import { englishName } from "@/i18n/sourceText";
-import { GroupIcon, StatusPill } from "@/components/ui";
+import { StatusPill } from "@/components/ui";
+import { categoryImage, categoryImageCredit } from "@/lib/domain/categoryImages";
 import { SaveButton } from "./SaveButton";
+import { CourseImage, type CardPhoto } from "./CourseImage";
 import * as fmt from "@/lib/format";
 
 export function priceRange(min: number | null, max: number | null): string {
   if (min == null) return "Price not published";
   if (min === max) return fmt.isk(min);
   return `From ${fmt.isk(min)}`;
+}
+
+/** Photos to try, best first: the provider's own photo (if recorded), then the category photo. */
+export function cardPhotos(c: CourseRow["course"], providerName: string): CardPhoto[] {
+  const cat = categoryImage(c.category);
+  const generic: CardPhoto = { src: cat.src, kind: "illustrative", credit: categoryImageCredit(cat) };
+  if (!c.imageUrl || !c.imageLicense) return [generic];
+  return [{ src: c.imageUrl, kind: "provider", credit: c.imageCredit ?? providerName }, generic];
 }
 
 export function CourseCard({ row, saved }: { row: CourseRow; saved: boolean }) {
@@ -22,15 +32,7 @@ export function CourseCard({ row, saved }: { row: CourseRow; saved: boolean }) {
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-slate-200/70">
       <div className={`relative flex h-28 items-end justify-between overflow-hidden p-4 ${GROUPS[g].tint}`}>
-        {c.imageUrl && c.imageLicense ? (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element -- provider-hosted photo with a recorded reuse licence */}
-            <img src={c.imageUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
-            <span className="absolute bottom-1 right-2 text-[9px] text-white/90 drop-shadow">{c.imageCredit ? `© ${c.imageCredit}` : c.imageLicense}</span>
-          </>
-        ) : (
-          <GroupIcon group={g} className="absolute right-5 top-5 h-16 w-16 opacity-20" />
-        )}
+        <CourseImage photos={cardPhotos(c, p.name)} group={g} alt={`Photo from ${p.name}`} />
         <span className="relative rounded-full bg-white/85 px-2.5 py-1 text-xs font-semibold">{categoryName(c.category)}</span>
         <div className="absolute right-3 top-3 z-10">
           <SaveButton courseId={c.id} saved={saved} />

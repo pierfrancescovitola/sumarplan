@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { CalendarCheck, Lock, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { btn } from "@/components/ui";
+import { CATEGORY_IMAGES } from "@/lib/domain/categoryImages";
+import { categoryLabel } from "@/lib/domain/taxonomy";
 
 export const metadata: Metadata = { title: "About" };
 
@@ -34,6 +36,20 @@ export default function AboutPage() {
         </p>
       </div>
       <Link href="/plan" className={btn.primary}>Plan your summer</Link>
+      <section id="photo-credits" className="border-t border-slate-200 pt-8 text-sm text-slate-600">
+        <h2 className="font-semibold text-slate-900">Photo credits</h2>
+        <p className="mt-1">
+          Photos marked “Photo: …” come from the provider’s own website and are credited to it. Photos marked “Illustrative photo” are generic pictures of the activity from Wikimedia Commons – they were not taken at the listed activity.
+        </p>
+        <ul className="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+          {Object.entries(CATEGORY_IMAGES).map(([cat, img]) => (
+            <li key={cat}>
+              <a href={img.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline decoration-slate-300 hover:text-slate-900">{categoryLabel(cat)}</a>
+              {" – "}{img.credit === "Unknown" ? "author unknown" : img.credit}, {img.license}
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

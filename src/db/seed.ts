@@ -357,9 +357,33 @@ export async function seedAll(opts: { fictional: boolean }) {
   const keys = await normalizeDedupeKeys(db);
   const { importCuratedOffline } = await import("@/lib/jobs/run");
   const curated = await importCuratedOffline("summer-2026");
+  const providerImages = await applyProviderImages(db);
   let demo = 0;
   let removed = 0;
   if (opts.fictional) demo = await seedDemo(db);
   else removed = await removeFictionalDemo(db);
-  return { sources: SOURCE_SEEDS.length, curated, demoCourses: demo, removedFictional: removed, dedupeKeys: keys };
+  return { sources: SOURCE_SEEDS.length, curated, providerImages, demoCourses: demo, removedFictional: removed, dedupeKeys: keys };
+}
+
+/** Attach the providers' own photos (data/curated/images-2026.ts) to their summer 2026 courses. */
+export async function applyProviderImages(db: DB): Promise<number> {
+  const { PROVIDER_IMAGES_2026 } = await import("../../data/curated/images-2026");
+  let updated = 0;
+  for (const img of PROVIDER_IMAGES_2026) {
+    const [provider] = await db.select({ id: schema.providers.id }).from(schema.providers).where(eq(schema.providers.name, img.provider));
+    if (!provider) continue;
+    const rows = await db
+      .select({ id: schema.courses.id, name: schema.courses.name })
+      .from(schema.courses)
+      .where(and(eq(schema.courses.providerId, provider.id), eq(schema.courses.season, 2026)));
+    for (const r of rows) {
+      if (img.courses && !img.courses.includes(r.name)) continue;
+      await db
+        .update(schema.courses)
+        .set({ imageUrl: img.file, imageCredit: img.credit, imageLicense: img.license, imageSourceUrl: img.pageUrl })
+        .where(eq(schema.courses.id, r.id));
+      updated++;
+    }
+  }
+  return updated;
 }
