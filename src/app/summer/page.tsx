@@ -28,7 +28,8 @@ export default async function SummerPage(props: PageProps<"/summer">) {
   }
 
   const childParam = Number(sp.child);
-  const selected = fam.children.some((c) => c.id === childParam) ? childParam : fam.children.length === 1 ? fam.children[0].id : ("all" as const);
+  // Vista per singolo figlio di default; "Everyone" solo se richiesta esplicitamente.
+  const selected = fam.children.some((c) => c.id === childParam) ? childParam : sp.child === "all" && fam.children.length > 1 ? ("all" as const) : fam.children[0].id;
   const title = selected === "all" ? "Your family’s summer" : `${fam.children.find((c) => c.id === selected)!.nickname}’s summer`;
   const notice =
     sp.welcome === "1"

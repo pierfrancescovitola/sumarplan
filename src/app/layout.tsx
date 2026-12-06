@@ -60,7 +60,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link className="hover:text-slate-900" href="/about">About</Link>
               <Link className="hover:text-slate-900" href="/friends">Friends &amp; Groups</Link>
               <Link className="hover:text-slate-900" href="/notifications/settings">Alert settings</Link>
-              <Link className="hover:text-slate-900" href="/admin">For administrators</Link>
             </nav>
           </div>
         </footer>

@@ -13,6 +13,7 @@ import { GROUPS } from "@/lib/domain/groups";
 import { GroupIcon, btn } from "@/components/ui";
 import { HOLIDAY_NAME, addDays, blockStyle, dayRun, fmtDay, fmtRange, isk, isoWeekNo, laneModel, type LaneModel } from "./calendarUtils";
 import { Panel, type Drawer } from "./panels";
+import { SeasonStrip } from "./SeasonStrip";
 
 export function FamilyCalendar({ fam, selected, demo, notice }: { fam: Fam; selected: number | "all"; demo: boolean; notice: string | null }) {
   const kids = selected === "all" ? fam.children : fam.children.filter((c) => c.id === selected);
@@ -48,7 +49,7 @@ export function FamilyCalendar({ fam, selected, demo, notice }: { fam: Fam; sele
       {/* ---------- children + actions */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          {fam.children.length > 1 && <KidPill href="/summer" active={selected === "all"}>Everyone</KidPill>}
+          {fam.children.length > 1 && <KidPill href="/summer?child=all" active={selected === "all"}>Everyone</KidPill>}
           {fam.children.map((k) =>
             selected === k.id ? (
               <button key={k.id} type="button" onClick={() => openProfile(k)} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white" aria-label={`Edit ${k.nickname}’s profile`}>
@@ -105,6 +106,15 @@ export function FamilyCalendar({ fam, selected, demo, notice }: { fam: Fam; sele
         <Summary label="Confirmed cost" value={isk(cost.conf)} sub={`${confirmed.length} registered`} incomplete={cost.confU} />
         <Summary label="Estimated total" value={isk(cost.est)} sub="Confirmed + suggested" incomplete={cost.estU} />
       </dl>
+
+      {/* ---------- panoramica dell'estate: una striscia per figlio */}
+      {multi ? (
+        <div className="space-y-4 rounded-3xl bg-white p-4 ring-1 ring-slate-200 sm:p-5">
+          {kids.map((k) => <SeasonStrip key={k.id} kid={k} weeks={fam.weeks} holidays={holidays} onOpen={setDrawer} compact />)}
+        </div>
+      ) : (
+        kids[0] && <SeasonStrip kid={kids[0]} weeks={fam.weeks} holidays={holidays} onOpen={setDrawer} />
+      )}
 
       {conflicts.length > 0 && (
         <div className="flex items-start gap-2 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-900 ring-1 ring-rose-200">
