@@ -7,6 +7,8 @@ import { getSeasonMode } from "@/lib/season";
 import { loadFamilyCalendar } from "@/lib/planner/family";
 import { EmptyState, btn } from "@/components/ui";
 import { FamilyCalendar } from "@/components/summer/FamilyCalendar";
+import { AssistantPanel } from "@/components/assistant/AssistantPanel";
+import { assistantAvailable } from "@/lib/ai/openai";
 
 export const metadata: Metadata = { title: "My summer" };
 
@@ -30,7 +32,8 @@ export default async function SummerPage(props: PageProps<"/summer">) {
   const childParam = Number(sp.child);
   // Vista per singolo figlio di default; "Everyone" solo se richiesta esplicitamente.
   const selected = fam.children.some((c) => c.id === childParam) ? childParam : sp.child === "all" && fam.children.length > 1 ? ("all" as const) : fam.children[0].id;
-  const title = selected === "all" ? "Your family’s summer" : `${fam.children.find((c) => c.id === selected)!.nickname}’s summer`;
+  const kid = selected === "all" ? null : fam.children.find((c) => c.id === selected)!;
+  const title = kid ? `${kid.nickname}’s summer` : "Your family’s summer";
   const notice =
     sp.welcome === "1"
       ? "Your plan is ready. Suggestions have a dashed outline – register with the provider, then lock them in."
@@ -40,6 +43,7 @@ export default async function SummerPage(props: PageProps<"/summer">) {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <p className="text-sm font-medium text-slate-500">
           {mode.historical ? (
@@ -51,6 +55,8 @@ export default async function SummerPage(props: PageProps<"/summer">) {
           )}
         </p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900 sm:text-[2rem]">{title}</h1>
+      </div>
+      {kid && <AssistantPanel key={kid.id} childId={kid.id} nickname={kid.nickname} configured={assistantAvailable()} demo={mode.historical} />}
       </div>
       <FamilyCalendar key={String(selected)} fam={fam} selected={selected} demo={mode.historical} notice={notice} />
     </div>

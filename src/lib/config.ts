@@ -30,15 +30,10 @@ export const config = {
   },
 
   /**
-   * AI Planning Assistant (chat). Uses OpenAI, server-side only: the SDK reads OPENAI_API_KEY from
-   * the environment. Only the key's presence is exposed here, never its value.
+   * AI Planning Assistant (chat, OpenAI). Key, model and base URL are resolved server-side by
+   * lib/ai/openaiEnv.ts (.env.local first, then the OS environment) – never exposed here.
    */
   openai: {
-    apiKeyConfigured: Boolean(process.env.OPENAI_API_KEY),
-    /** Model id; verified against the key's model list by `npm run openai:check`. */
-    model: process.env.OPENAI_MODEL || null,
-    /** Optional, for keys issued through a proxy/gateway. */
-    baseUrl: process.env.OPENAI_BASE_URL || null,
     /** Cap on tool-call rounds per chat turn, to bound cost and latency. */
     maxToolRounds: int("OPENAI_MAX_TOOL_ROUNDS", 6),
   },

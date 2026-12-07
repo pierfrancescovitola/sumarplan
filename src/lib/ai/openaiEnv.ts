@@ -23,11 +23,14 @@ function readEnvLocal(): Record<string, string> {
   }
 }
 
+/** Pure: .env.local values win over the OS environment; empty values count as unset. */
+export function resolveOpenAIEnv(file: Record<string, string | undefined>, env: Record<string, string | undefined>): OpenAIEnv {
+  const pick = (k: string) => (file[k]?.trim() || env[k]?.trim() || "") || null;
+  return { apiKey: pick("OPENAI_API_KEY"), model: pick("OPENAI_MODEL"), baseUrl: pick("OPENAI_BASE_URL") };
+}
+
 export function openaiEnv(): OpenAIEnv {
-  if (cached) return cached;
-  const file = readEnvLocal();
-  const pick = (k: string) => (file[k] || process.env[k] || "").trim() || null;
-  cached = { apiKey: pick("OPENAI_API_KEY"), model: pick("OPENAI_MODEL"), baseUrl: pick("OPENAI_BASE_URL") };
+  cached ??= resolveOpenAIEnv(readEnvLocal(), process.env);
   return cached;
 }
 

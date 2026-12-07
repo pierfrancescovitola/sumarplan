@@ -456,6 +456,16 @@ export function generatePlan(input: OptimizerInput, strategy: StrategyKey): Plan
 }
 
 /**
+ * Why a candidate can't be planned for this child at all (same rules as plan generation), or null
+ * when it passes the static checks. Calendar clashes are not checked here. Used by the assistant
+ * to explain a rejected change.
+ */
+export function exclusionReason(c: SessionCandidate, input: OptimizerInput): string | null {
+  const r = screenCandidate(c, input, new Set(icelandicSummerHolidays(input.season)));
+  return "excluded" in r ? r.excluded : null;
+}
+
+/**
  * Static hard constraints for one candidate (eligibility, season, window, avoid-list, travel,
  * budget-needs-price, availability). Shared by plan generation and the per-week alternatives
  * finder so both apply exactly the same rules.
