@@ -147,7 +147,7 @@ describe("assistant – conversation loop (fake model)", () => {
       system: "sys",
       maxToolRounds: 4,
       newId: () => "prop-1",
-      courseDetails: async () => null,
+      sessionDetails: async () => null,
       complete: async (p) => {
         seen.push({ tools: p.tools });
         return script.shift()!;
@@ -160,6 +160,44 @@ describe("assistant – conversation loop (fake model)", () => {
     expect(seen[0].tools).toBe(TOOLS);
   });
 
+  it("rejects a session id the model never saw (no guessed ids), accepts ids from earlier turns", async () => {
+    const a = candidate({ sessionId: 51, ...W1, category: "arts", courseName: "A" });
+    const b = candidate({ sessionId: 52, ...W2, category: "arts", courseName: "B" });
+    const mk = (): TurnDeps => {
+      const script = [reply({ tool_calls: [call("propose_changes", propose({ add: [{ session_id: 51, replace_session_id: null, reason: null }, { session_id: 52, replace_session_id: null, reason: null }] }))] }), reply({ content: "ok" })];
+      return { input: input({ candidates: [a, b] }), system: "s", maxToolRounds: 3, newId: () => "p", sessionDetails: async () => null, complete: async () => script.shift()! };
+    };
+    const card = searchActivities(input({ candidates: [a, b] }), noSearch).find((c) => c.sessionId === 51)!;
+    const r = await runAssistantTurn(mk(), [
+      { role: "user", content: "x" },
+      { role: "assistant", content: "Here is A", activities: [card] },
+      { role: "user", content: "add both" },
+    ]);
+    expect(r.proposal?.ops.map((o) => (o.kind === "add" ? o.sessionId : null))).toEqual([51]);
+    expect(r.proposal?.rejected.join(" ")).toMatch(/Session 52 was not returned by a search/);
+  });
+
+  it("combines several propose_changes calls in one turn (adds are not lost)", async () => {
+    const a = candidate({ sessionId: 71, ...W1, category: "nature", courseName: "Útilíf" });
+    const script = [
+      reply({ tool_calls: [call("search_activities", noSearch)] }),
+      reply({ tool_calls: [call("propose_changes", propose({ add: [{ session_id: 71, replace_session_id: null, reason: null }] }), "p1")] }),
+      reply({ tool_calls: [call("propose_changes", propose({ preference_changes: prefChange({ interests: ["nature"] }) }), "p2")] }),
+      reply({ content: "Proposed Útilíf and your preferences." }),
+    ];
+    const r = await runAssistantTurn(
+      { input: input({ candidates: [a] }), system: "s", maxToolRounds: 5, newId: () => "id", sessionDetails: async () => null, complete: async () => script.shift()! },
+      [{ role: "user", content: "x" }],
+    );
+    expect(r.proposal?.ops.map((o) => o.kind)).toEqual(["preferences", "add"]);
+  });
+
+  it("keeps the ids of shown activities in the history sent to the model", () => {
+    const card = searchActivities(input({ candidates: [candidate({ sessionId: 61, courseName: "Siglingar" })] }), noSearch)[0];
+    const msgs = historyToMessages([{ role: "assistant", content: "Try this", activities: [card] }]);
+    expect(String(msgs[0].content)).toMatch(/session 61 = "Siglingar"/);
+  });
+
   it("stops calling tools after the round limit and forces a text answer", async () => {
     const seen: unknown[] = [];
     const deps: TurnDeps = {
@@ -167,7 +205,7 @@ describe("assistant – conversation loop (fake model)", () => {
       system: "sys",
       maxToolRounds: 2,
       newId: () => "p",
-      courseDetails: async () => null,
+      sessionDetails: async () => null,
       complete: async (p) => {
         seen.push(p.tools);
         return p.tools ? reply({ tool_calls: [call("search_activities", noSearch, `c${seen.length}`)] }) : reply({ content: "Here is what I found." });
@@ -176,6 +214,24 @@ describe("assistant – conversation loop (fake model)", () => {
     const r = await runAssistantTurn(deps, [{ role: "user", content: "anything" }]);
     expect(seen).toEqual([TOOLS, TOOLS, null]);
     expect(r.reply).toBe("Here is what I found.");
+  });
+
+  it("never sends content: null (the Columbia gateway returns an empty body for it)", async () => {
+    const sent: OpenAI.Chat.Completions.ChatCompletionMessageParam[][] = [];
+    let n = 0;
+    const deps: TurnDeps = {
+      input: input(),
+      system: "sys",
+      maxToolRounds: 3,
+      newId: () => "p",
+      sessionDetails: async () => null,
+      complete: async (p) => {
+        sent.push(structuredClone(p.messages));
+        return n++ === 0 ? reply({ content: null, tool_calls: [call("search_activities", noSearch)] }) : reply({ content: "Done." });
+      },
+    };
+    await runAssistantTurn(deps, [{ role: "user", content: "x" }]);
+    expect(sent[1].every((m) => m.content !== null)).toBe(true);
   });
 
   it("tells the model whether earlier proposals were approved or rejected", () => {

@@ -41,12 +41,13 @@ export const TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "get_activity_details",
-      description: "Full published details of one activity (description, venue, ages, all sessions, registration link, data status).",
+      description:
+        "Full published details of the activity a session belongs to (description, venue, ages, all its sessions, registration link, data status). Check that the returned name is the activity you meant.",
       strict: true,
       parameters: {
         type: "object",
-        properties: { course_id: { type: "integer" } },
-        required: ["course_id"],
+        properties: { session_id: { type: "integer", description: "Any session_id of the activity (from search results or the calendar)" } },
+        required: ["session_id"],
         additionalProperties: false,
       },
     },
@@ -56,7 +57,7 @@ export const TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
     function: {
       name: "propose_changes",
       description:
-        "Propose changes to the child's calendar and/or preferences. NOTHING is applied: the parent sees the proposal with Approve / Reject buttons. Each call replaces the previous proposal of this turn. Use fill_open_weeks to let the planner's optimiser fill the remaining open weeks.",
+        "Propose changes to the child's calendar and/or preferences. NOTHING is applied: the parent sees the proposal with Approve / Reject buttons. Several calls in the same turn are combined into one proposal. Use fill_open_weeks to let the planner's optimiser fill the remaining open weeks.",
       strict: true,
       parameters: {
         type: "object",
@@ -144,7 +145,10 @@ Today is ${today}.
 
 RULES
 - Only talk about activities returned by search_activities or get_activity_details. Never invent activities, providers, dates, times, prices, ages or availability. If something is not published, say so.
-- Every calendar or preference change goes through propose_changes. The parent must approve it with a button; never say a change has been made. After proposing, briefly say what you proposed and that they can approve or reject it below.
+- Search with the categories filter that matches the child's tastes (e.g. animals/outdoors → nature, horse_riding, sailing). Use the text filter only for a specific activity or provider name: names are mostly in Icelandic. If one search finds nothing, try related categories before saying there is nothing, and pass on the search's note explaining why.
+- When the parent asks what the child could do, show a few concrete options (name, dates, hours, price) from the search.
+- Every calendar or preference change goes through propose_changes. The parent must approve it with a button; never say a change has been made. After proposing, briefly say what you proposed – using exactly the names and dates in the "proposed" list that propose_changes returns – and that they can approve or reject it below.
+- Use only session_id values that appeared in search results, activity details, the calendar, or "[Activities shown: ...]" notes. Never guess an id; search again if needed.
 - Confirmed registrations are locked: never propose removing or replacing them.
 - Understand the child's tastes from the conversation. When the parent describes what the child likes or dislikes, propose the matching preference_changes (interests / avoid) so future plans use them.
 - If propose_changes reports rejected items, explain the reason in plain words and offer an alternative from search_activities.

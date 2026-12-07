@@ -58,7 +58,13 @@ export function searchActivities(input: OptimizerInput, args: SearchArgs): Activ
   const from = args.from && isValidDate(args.from) && args.from > p.summerStart ? args.from : p.summerStart;
   const to = args.to && isValidDate(args.to) && args.to < p.summerEnd ? args.to : p.summerEnd;
   const cats = (args.categories ?? []).filter(isCategory);
-  const text = args.text?.trim().toLowerCase() || null;
+  // Il testo del modello è spesso in inglese e i titoli in islandese: si confronta parola per parola
+  // anche con l'etichetta e le parole chiave (anche islandesi) della categoria.
+  const words = (args.text ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
+  const haystack = (it: PlanItem) => {
+    const cat = it.category && isCategory(it.category) ? CATEGORIES[it.category] : null;
+    return [it.title, it.provider ?? "", cat?.label ?? "", ...(cat?.keywords ?? [])].join(" ").toLowerCase();
+  };
   const seen = new Set<number>();
   const out: ActivityCard[] = [];
   for (const week of mondaysBetween(from, to)) {
@@ -68,13 +74,47 @@ export function searchActivities(input: OptimizerInput, args: SearchArgs): Activ
       if (it.startDate > to || it.endDate < from) continue;
       if (cats.length && !(it.category && cats.includes(it.category as never))) continue;
       if (args.max_price_isk != null && (it.priceIsk == null || it.priceIsk > args.max_price_isk)) continue;
-      if (text && ![it.title, it.provider ?? "", categoryLabel(it.category)].some((s) => s.toLowerCase().includes(text))) continue;
+      if (words.length) {
+        const h = haystack(it);
+        if (!words.some((w) => h.includes(w))) continue;
+      }
       seen.add(it.sessionId);
       out.push(toCard(it, p));
     }
   }
   out.sort((a, b) => Number(b.interestMatch) - Number(a.interestMatch) || a.startDate.localeCompare(b.startDate) || a.sessionId - b.sessionId);
   return out.slice(0, Math.min(Math.max(args.limit ?? 10, 1), 20));
+}
+
+/**
+ * Ricerca con un solo rilassamento (via il filtro testuale) e, se non resta nulla, il perché:
+ * quante sessioni di quelle categorie esistono e quale regola le esclude. Così il modello può
+ * spiegare il vuoto invece di inventare.
+ */
+export function searchWithExplanation(input: OptimizerInput, args: SearchArgs): { cards: ActivityCard[]; note: string | null } {
+  let cards = searchActivities(input, args);
+  let note: string | null = null;
+  if (!cards.length && args.text && args.categories?.length) {
+    cards = searchActivities(input, { ...args, categories: null });
+    if (cards.length) note = `Nothing in the requested categories matched "${args.text}"; these match the name in other categories.`;
+  }
+  if (!cards.length && args.text) {
+    cards = searchActivities(input, { ...args, text: null });
+    if (cards.length) note = `Nothing matched the words "${args.text}"; showing all matches for the other filters instead.`;
+  }
+  if (!cards.length) {
+    const cats = (args.categories ?? []).filter(isCategory);
+    const pool = input.candidates.filter((c) => !cats.length || (c.category && cats.includes(c.category as never)));
+    const reasons: Record<string, number> = {};
+    for (const c of pool) {
+      const r = exclusionReason(c, input) ?? "Clashes with the calendar, time away, or outside the requested dates";
+      reasons[r] = (reasons[r] ?? 0) + 1;
+    }
+    note = pool.length
+      ? `No session fits. Of ${pool.length} session(s) in the database${cats.length ? ` for ${cats.map(categoryLabel).join(", ")}` : ""}: ${Object.entries(reasons).map(([r, n]) => `${n} – ${r}`).join("; ")}.`
+      : `The database has no sessions${cats.length ? ` for ${cats.map(categoryLabel).join(", ")}` : ""} this summer.`;
+  }
+  return { cards, note };
 }
 
 // ------------------------------------------------------------------ preferenze
@@ -314,6 +354,27 @@ export function recheckOps(
     input.fixed.push(fixedFromCard(r.card, input));
   }
   return { ok: true, prefs };
+}
+
+/**
+ * Più chiamate a propose_changes nello stesso turno si sommano (il modello spesso manda prima le
+ * aggiunte e poi le preferenze): preferenze unite campo per campo, aggiunte e rimozioni accumulate
+ * (l'ultima indicazione per una sessione vince), riempimento: l'ultimo richiesto.
+ */
+export function mergeProposeArgs(prev: ProposeArgs | null, next: ProposeArgs): ProposeArgs {
+  if (!prev) return next;
+  const pc = prev.preference_changes;
+  const nc = next.preference_changes;
+  const prefs = pc && nc ? (Object.fromEntries(Object.keys(nc).map((k) => [k, nc[k as keyof PreferenceChangeArgs] ?? pc[k as keyof PreferenceChangeArgs]])) as PreferenceChangeArgs) : (nc ?? pc);
+  const add = new Map(prev.add.map((a) => [a.session_id, a]));
+  for (const a of next.add) add.set(a.session_id, a);
+  return {
+    summary: [prev.summary, next.summary].filter(Boolean).join(" "),
+    preference_changes: prefs,
+    add: [...add.values()],
+    remove_session_ids: [...new Set([...prev.remove_session_ids, ...next.remove_session_ids])],
+    fill_open_weeks: next.fill_open_weeks ?? prev.fill_open_weeks,
+  };
 }
 
 /** Testo breve per il modello: cosa è stato proposto e cosa è stato scartato (e perché). */

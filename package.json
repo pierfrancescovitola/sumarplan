@@ -20,7 +20,8 @@
     "e2e": "tsx scripts/dev/e2e.ts",
     "data:quality": "tsx scripts/data-quality.ts",
     "plans:quality": "tsx scripts/plan-quality.ts",
-    "openai:check": "tsx scripts/openai-check.ts"
+    "openai:check": "tsx scripts/openai-check.ts",
+    "eval:assistant": "tsx scripts/assistant-e2e.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.13.0",

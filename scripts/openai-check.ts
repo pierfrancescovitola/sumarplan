@@ -20,9 +20,22 @@ async function main() {
     console.log("Add OPENAI_API_KEY to .env.local (git-ignored) and run again.");
     process.exit(2);
   }
+  const client = new OpenAI({ apiKey: env.apiKey, baseURL: env.baseUrl ?? undefined, maxRetries: 1 });
+
+  if (process.argv.includes("--ping")) {
+    // Il gateway Columbia non elenca i modelli su /models: si verifica il modello con una chiamata minima.
+    if (!env.model) {
+      console.log("Set OPENAI_MODEL first.");
+      process.exit(2);
+    }
+    const res: unknown = await client.chat.completions.create({ model: env.model, messages: [{ role: "user", content: "Reply with: ok" }], max_completion_tokens: 5 }).catch((e) => e);
+    const ok = !!res && typeof res === "object" && Array.isArray((res as { choices?: unknown }).choices);
+    const detail = ok ? `model ${(res as { model: string }).model}` : res instanceof OpenAI.APIError ? `HTTP ${res.status}` : typeof res === "string" ? res.replace(/<[^>]*>/g, " ").trim().slice(0, 80) : "unexpected response";
+    console.log(`Ping ${env.model}: ${ok ? "OK" : "FAILED"} (${detail})`);
+    process.exit(ok ? 0 : 1);
+  }
   if (!process.argv.includes("--models")) return;
 
-  const client = new OpenAI({ apiKey: env.apiKey, baseURL: env.baseUrl ?? undefined, maxRetries: 1 });
   try {
     const ids: string[] = [];
     for await (const m of client.models.list()) ids.push(m.id);

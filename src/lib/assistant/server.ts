@@ -1,5 +1,7 @@
 /** Collegamento dell'assistente al database e al modello. Solo lato server. */
 import crypto from "node:crypto";
+import { eq } from "drizzle-orm";
+import { getDb, schema } from "@/db";
 import { config } from "@/lib/config";
 import { buildOptimizerInput } from "@/lib/planner/load";
 import { loadFamilyCalendar } from "@/lib/planner/family";
@@ -12,14 +14,15 @@ import { runAssistantTurn } from "./chat";
 import { childOverview, systemPrompt } from "./tools";
 import type { ChatTurn } from "./types";
 
-/** Dettagli pubblicati di un corso, ridotti a ciò che serve al modello. */
-export async function courseDetailsForModel(courseId: number, season: number) {
-  const d = await getCourse(courseId);
+/** Dettagli pubblicati del corso a cui appartiene una sessione, ridotti a ciò che serve al modello. */
+export async function sessionDetailsForModel(sessionId: number, season: number) {
+  const db = await getDb();
+  const [s] = await db.select({ courseId: schema.sessions.courseId }).from(schema.sessions).where(eq(schema.sessions.id, sessionId));
+  if (!s) return { error: `No session ${sessionId}. Use a session_id from search results or the calendar.` };
+  const d = await getCourse(s.courseId);
   if (!d) return null;
   const c = d.course;
-  if (c.duplicateOf) return { error: "Duplicate listing", see_course_id: c.duplicateOf };
   return {
-    course_id: c.id,
     name: c.name,
     name_en: englishName(c),
     provider: d.provider.name,
@@ -59,7 +62,7 @@ export async function runChatForChild(child: { id: number; householdId: number; 
       system: systemPrompt(childOverview(kid, input.preferences, child.season, !!input.historicalDemo), today),
       maxToolRounds: config.openai.maxToolRounds,
       newId: () => crypto.randomUUID(),
-      courseDetails: (id) => courseDetailsForModel(id, child.season),
+      sessionDetails: (id) => sessionDetailsForModel(id, child.season),
       complete: ({ messages, tools }) =>
         createChatCompletion({ messages, temperature: 0.3, max_completion_tokens: 1200, ...(tools ? { tools, tool_choice: "auto", parallel_tool_calls: true } : {}) }),
     },
