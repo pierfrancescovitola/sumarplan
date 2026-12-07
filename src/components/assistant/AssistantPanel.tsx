@@ -13,10 +13,10 @@ import { GroupIcon, btn } from "@/components/ui";
 import { fmtRange, isk } from "@/components/summer/calendarUtils";
 import type { ActivityCard, ChatTurn, Proposal } from "@/lib/assistant/types";
 
-const STARTERS = [
-  "She loves animals and being outside, but doesn't like ball games.",
-  "What could he do in the open weeks in July?",
-  "Fill the open weeks, cheaper is better.",
+const starters = (name: string) => [
+  `${name} loves animals and being outside, but not ball games.`,
+  `What could ${name} do in the open weeks?`,
+  "Fill the open weeks – cheaper is better.",
   "Swap one of the suggestions for something creative.",
 ];
 
@@ -76,7 +76,7 @@ function ProposalCard({ p, state, busy, onApprove, onReject }: { p: Proposal; st
                 <Plus className="mt-3 h-4 w-4 shrink-0 text-emerald-700" aria-label="Add" />
                 <div className="min-w-0 flex-1">
                   <ActivityRow a={o.card} />
-                  {(o.reason || o.replaceSessionId) && <p className="mt-1 text-xs text-slate-500">{[o.replaceSessionId ? "Replaces a current suggestion." : null, o.reason].filter(Boolean).join(" ")}</p>}
+                  {(o.reason || o.replaceSessionId) && <p className="mt-1 text-xs text-slate-500">{[o.replaceSessionId ? (o.replaceTitle ? `Replaces “${o.replaceTitle}”.` : "Replaces a current suggestion.") : null, o.reason].filter(Boolean).join(" ")}</p>}
                 </div>
               </div>
             )}
@@ -199,7 +199,7 @@ export function AssistantPanel({ childId, nickname, configured, demo }: { childI
   }
 
   async function addOne(a: ActivityCard) {
-    const r = await addToPlan(childId, a.sessionId);
+    const r = await addToPlan(childId, a.sessionId, a.replaces?.[0]?.sessionId ?? null);
     setNote(r?.message ?? null);
     if (r?.ok) setAdded((s) => new Set(s).add(a.sessionId));
   }
@@ -239,7 +239,7 @@ export function AssistantPanel({ childId, nickname, configured, demo }: { childI
                 <div>
                   <p className="text-sm text-slate-700">Tell me what {nickname} enjoys, or what you need help with. For example:</p>
                   <div className="mt-3 flex flex-col gap-2">
-                    {STARTERS.map((s) => (
+                    {starters(nickname).map((s) => (
                       <button key={s} type="button" onClick={() => send(s)} className="rounded-xl border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 transition hover:border-fjord-300 hover:bg-fjord-50">
                         {s}
                       </button>
@@ -266,9 +266,16 @@ export function AssistantPanel({ childId, nickname, configured, demo }: { childI
                             action={
                               added.has(a.sessionId) ? (
                                 <span className="text-xs font-medium text-emerald-700">Added</span>
+                              ) : (a.replaces?.length ?? 0) > 1 ? (
+                                <span className="max-w-20 text-right text-[11px] text-slate-500">Overlaps {a.replaces!.length} suggestions</span>
                               ) : (
-                                <button type="button" className={btn.small} onClick={() => addOne(a)} title="Add as a suggestion to the calendar">
-                                  <Plus className="h-3.5 w-3.5" aria-hidden /> Add
+                                <button
+                                  type="button"
+                                  className={btn.small}
+                                  onClick={() => addOne(a)}
+                                  title={a.replaces?.length ? `Replace “${a.replaces[0].title}” with this` : "Add as a suggestion to the calendar"}
+                                >
+                                  <Plus className="h-3.5 w-3.5" aria-hidden /> {a.replaces?.length ? "Swap" : "Add"}
                                 </button>
                               )
                             }

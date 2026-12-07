@@ -32,6 +32,13 @@ describe("assistant – search returns only real sessions that fit", () => {
     expect(searchActivities(base, { ...noSearch, from: "2027-06-21" }).map((c) => c.sessionId)).toEqual([2]);
   });
 
+  it("treats unconfirmed suggestions as swappable and says which one a result would replace", () => {
+    const suggestion = fixed({ sessionId: 9, key: "session:9", ...W1, startTime: "09:00", endTime: "16:00", title: "Football camp", locked: false, personalStatus: "planned" });
+    const r = searchActivities(input({ ...base, fixed: [suggestion] }), noSearch);
+    expect(r.find((c) => c.sessionId === 1)?.replaces).toEqual([{ sessionId: 9, title: "Football camp" }]);
+    expect(r.find((c) => c.sessionId === 2)?.replaces).toBeUndefined();
+  });
+
   it("leaves out sessions that clash with the calendar or a period away", () => {
     const busy = input({ ...base, fixed: [fixed({ ...W1, startTime: "09:00", endTime: "16:00" })], blocks: [block({ ...W2 })] });
     expect(searchActivities(busy, noSearch)).toEqual([]);

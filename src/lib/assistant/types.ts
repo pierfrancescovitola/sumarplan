@@ -17,10 +17,12 @@ export type ActivityCard = {
   interestMatch: boolean;
   dataStatus: string | null;
   availability: string | null;
+  /** Suggerimenti (non confermati) con cui si sovrappone: andrebbero sostituiti. */
+  replaces?: { sessionId: number; title: string }[];
 };
 
 export type ProposalOp =
-  | { kind: "add"; sessionId: number; replaceSessionId: number | null; card: ActivityCard; reason: string | null }
+  | { kind: "add"; sessionId: number; replaceSessionId: number | null; replaceTitle?: string | null; card: ActivityCard; reason: string | null }
   | { kind: "remove"; sessionId: number; title: string; startDate: string; endDate: string }
   | { kind: "preferences"; changes: Partial<Preferences>; summary: string[] };
 

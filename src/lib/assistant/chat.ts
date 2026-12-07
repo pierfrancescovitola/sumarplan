@@ -118,6 +118,7 @@ export async function runAssistantTurn(
               matches_interests: c.interestMatch,
               data_status: c.dataStatus,
               availability: c.availability,
+              would_replace_suggestions: c.replaces?.map((r) => ({ session_id: r.sessionId, title: r.title })) ?? [],
             })) });
         } else result = JSON.stringify({ error: "Invalid arguments" });
       } else if (name === "get_activity_details") {

@@ -67,10 +67,15 @@ export function searchActivities(input: OptimizerInput, args: SearchArgs): Activ
   };
   const seen = new Set<number>();
   const out: ActivityCard[] = [];
+  // I suggerimenti non confermati sono sostituibili: non bloccano la ricerca, ma ogni risultato dice
+  // quali sostituirebbe. Le iscrizioni confermate e i periodi via restano vincoli rigidi.
+  const planned = input.fixed.filter((f) => !f.locked && f.kind === "session" && f.sessionId);
+  const inCalendar = new Set(input.fixed.map((f) => f.sessionId).filter(Boolean));
+  const searchInput: OptimizerInput = { ...input, fixed: input.fixed.filter((f) => f.locked || f.kind !== "session") };
   for (const week of mondaysBetween(from, to)) {
-    for (const alt of findWeekAlternatives(input, week, { limit: 500 })) {
+    for (const alt of findWeekAlternatives(searchInput, week, { limit: 500 })) {
       const it = alt.item;
-      if (!it.sessionId || seen.has(it.sessionId)) continue;
+      if (!it.sessionId || seen.has(it.sessionId) || inCalendar.has(it.sessionId)) continue;
       if (it.startDate > to || it.endDate < from) continue;
       if (cats.length && !(it.category && cats.includes(it.category as never))) continue;
       if (args.max_price_isk != null && (it.priceIsk == null || it.priceIsk > args.max_price_isk)) continue;
@@ -79,7 +84,10 @@ export function searchActivities(input: OptimizerInput, args: SearchArgs): Activ
         if (!words.some((w) => h.includes(w))) continue;
       }
       seen.add(it.sessionId);
-      out.push(toCard(it, p));
+      const replaces = planned
+        .filter((f) => f.startDate <= it.endDate && f.endDate >= it.startDate && toMinutes(f.startTime) < toMinutes(it.endTime) && toMinutes(it.startTime) < toMinutes(f.endTime))
+        .map((f) => ({ sessionId: f.sessionId!, title: f.title }));
+      out.push({ ...toCard(it, p), ...(replaces.length ? { replaces } : {}) });
     }
   }
   out.sort((a, b) => Number(b.interestMatch) - Number(a.interestMatch) || a.startDate.localeCompare(b.startDate) || a.sessionId - b.sessionId);
@@ -235,7 +243,7 @@ export function checkAdd(
   const c = input.candidates.find((x) => x.sessionId === sessionId);
   if (!c) return { ok: false, error: `Session ${sessionId} is not a summer ${input.season} activity in the database.` };
   const name = `"${c.courseName}"`;
-  if (input.fixed.some((f) => f.sessionId === sessionId)) return { ok: false, error: `${name} is already in the calendar.` };
+  if (input.fixed.some((f) => f.sessionId === sessionId)) return { ok: false, error: `${name} (session ${sessionId}, ${c.startDate}–${c.endDate}) is already in the calendar – for another week, use the session_id of that week's session.` };
   if (replaceSessionId != null) {
     const old = input.fixed.find((f) => f.sessionId === replaceSessionId);
     if (!old) return { ok: false, error: `Session ${replaceSessionId} (to replace) is not in the calendar.` };
@@ -285,11 +293,13 @@ export function buildProposal(base: OptimizerInput, args: ProposeArgs, id: strin
       continue;
     }
     let replaced: number | null = null;
+    let replaceTitle: string | null = null;
     if (a.replace_session_id != null) {
       replaced = a.replace_session_id;
+      replaceTitle = input.fixed.find((x) => x.sessionId === replaced)?.title ?? null;
       input.fixed = input.fixed.filter((x) => x.sessionId !== replaced);
     }
-    ops.push({ kind: "add", sessionId: a.session_id, replaceSessionId: replaced, card: r.card, reason: a.reason });
+    ops.push({ kind: "add", sessionId: a.session_id, replaceSessionId: replaced, replaceTitle, card: r.card, reason: a.reason });
     input.fixed.push(fixedFromCard(r.card, input));
     r.warnings.forEach((w) => warnings.add(`${r.card.title}: ${w}`));
   }
