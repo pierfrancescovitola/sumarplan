@@ -45,3 +45,6 @@ next-env.d.ts
 
 # keep the env template
 !.env.example
+
+# browser-test screenshots and logs (Playwright MCP)
+/.playwright-mcp
