@@ -111,19 +111,31 @@ export function searchWithExplanation(input: OptimizerInput, args: SearchArgs): 
     cards = searchActivities(input, { ...args, text: null });
     if (cards.length) note = `Nothing matched the words "${args.text}"; showing all matches for the other filters instead.`;
   }
-  if (!cards.length) {
-    const cats = (args.categories ?? []).filter(isCategory);
-    const pool = input.candidates.filter((c) => !cats.length || (c.category && cats.includes(c.category as never)));
-    const reasons: Record<string, number> = {};
-    for (const c of pool) {
-      const r = exclusionReason(c, input) ?? "Clashes with the calendar, time away, or outside the requested dates";
-      reasons[r] = (reasons[r] ?? 0) + 1;
+  if (!cards.length && args.categories?.length) {
+    // Nessuna sessione nelle categorie chieste: spiega perché e mostra comunque le altre attività
+    // adatte, così il modello non conclude "non c'è niente" quando c'è (es. "camps" letto come day_camp).
+    const others = searchActivities(input, { ...args, categories: null, text: null });
+    if (others.length) {
+      return { cards: others, note: `${whyNothing(input, args.categories)} These are OTHER activities (other categories) that do fit – every activity in the database is a summer camp/course; offer these.` };
     }
-    note = pool.length
-      ? `No session fits. Of ${pool.length} session(s) in the database${cats.length ? ` for ${cats.map(categoryLabel).join(", ")}` : ""}: ${Object.entries(reasons).map(([r, n]) => `${n} – ${r}`).join("; ")}.`
-      : `The database has no sessions${cats.length ? ` for ${cats.map(categoryLabel).join(", ")}` : ""} this summer.`;
   }
+  if (!cards.length) note = whyNothing(input, args.categories);
   return { cards, note };
+}
+
+/** Perché nessuna sessione di queste categorie è adatta: conteggio per regola di esclusione. */
+function whyNothing(input: OptimizerInput, categories: string[] | null): string {
+  const cats = (categories ?? []).filter(isCategory);
+  const pool = input.candidates.filter((c) => !cats.length || (c.category && cats.includes(c.category as never)));
+  const reasons: Record<string, number> = {};
+  for (const c of pool) {
+    const r = exclusionReason(c, input) ?? "Clashes with the calendar, time away, or outside the requested dates";
+    reasons[r] = (reasons[r] ?? 0) + 1;
+  }
+  const what = cats.length ? ` for ${cats.map(categoryLabel).join(", ")}` : "";
+  return pool.length
+    ? `No session fits${what}. Of ${pool.length} session(s) in the database${what}: ${Object.entries(reasons).map(([r, n]) => `${n} – ${r}`).join("; ")}.`
+    : `The database has no sessions${what} this summer.`;
 }
 
 // ------------------------------------------------------------------ preferenze

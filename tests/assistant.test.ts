@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type OpenAI from "openai";
-import { buildProposal, checkAdd, mergePreferences, recheckOps, searchActivities, type ProposeArgs } from "@/lib/assistant/core";
+import { buildProposal, checkAdd, mergePreferences, recheckOps, searchActivities, searchWithExplanation, type ProposeArgs } from "@/lib/assistant/core";
 import { historyToMessages, runAssistantTurn, type TurnDeps } from "@/lib/assistant/chat";
 import { TOOLS } from "@/lib/assistant/tools";
 import { resolveOpenAIEnv } from "@/lib/ai/openaiEnv";
@@ -37,6 +37,13 @@ describe("assistant – search returns only real sessions that fit", () => {
     const r = searchActivities(input({ ...base, fixed: [suggestion] }), noSearch);
     expect(r.find((c) => c.sessionId === 1)?.replaces).toEqual([{ sessionId: 9, title: "Football camp" }]);
     expect(r.find((c) => c.sessionId === 2)?.replaces).toBeUndefined();
+  });
+
+  it("when a category has nothing that fits, says why and still offers the activities that do fit", () => {
+    const r = searchWithExplanation(base, { ...noSearch, categories: ["day_camp"] });
+    expect(r.cards.map((c) => c.sessionId)).toEqual([2, 1]);
+    expect(r.note).toMatch(/General day camp/);
+    expect(r.note).toMatch(/OTHER activities/);
   });
 
   it("leaves out sessions that clash with the calendar or a period away", () => {

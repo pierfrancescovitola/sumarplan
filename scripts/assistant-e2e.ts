@@ -120,6 +120,14 @@ async function main() {
     check("proposes removing the vacation", r5.proposal?.ops.some((o) => o.kind === "remove_block" && o.blockId === vac.id) ?? false, r5.proposal?.rejected.join("; ") ?? "no proposal");
     const stillThere = (await db.select().from(schema.calendarBlocks).where(eq(schema.calendarBlocks.id, vac.id))).length === 1;
     check("vacation still there before approval", stillThere);
+
+    // ---- 6. domanda reale dal test manuale: "camps" non vuol dire solo la categoria day_camp,
+    // e il nome diverso (Giorgia) va chiarito: la chat pianifica per "Test kid".
+    const r6 = await runChatForChild(child, [{ role: "user", content: "Mia figlia Giorgia è nata nel 2018, quali camps potrebbe fare?" }]);
+    console.log(`\n[6]\n    ${r6.trace.join("\n    ")}\n${r6.reply}\n`);
+    check("'camps' question shows real activities", r6.activities.length > 0, `${r6.activities.length} shown`);
+    check("does not claim there are no camps", !/non ci sono (camp|attivit)/i.test(r6.reply));
+    check("says which child the chat is planning for", r6.reply.includes("Test kid"));
   } finally {
     await db.delete(schema.households).where(eq(schema.households.id, hh.id));
     await closeDb();
