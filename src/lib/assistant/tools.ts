@@ -5,6 +5,7 @@
 import type OpenAI from "openai";
 import { CATEGORY_KEYS } from "@/lib/domain/taxonomy";
 import { AREAS, AREA_KEYS } from "@/lib/domain/areas";
+import { BLOCK_KINDS } from "@/lib/domain/status";
 import { STRATEGIES, STRATEGY_ORDER } from "@/lib/optimizer/solver";
 import type { Preferences } from "@/lib/domain/preferences";
 import type { ChildCalendar } from "@/lib/planner/family";
@@ -105,8 +106,24 @@ export const TOOLS: OpenAI.Chat.Completions.ChatCompletionTool[] = [
             required: ["strategy", "replace_existing_suggestions"],
             additionalProperties: false,
           }),
+          remove_block_ids: { type: "array", items: { type: "integer" }, description: "Time away (vacation, trip, grandparents…) to remove: the block ids listed under 'Time away' in the current state" },
+          add_blocks: {
+            type: "array",
+            description: "New time away. Suggestions on those days are proposed for removal automatically.",
+            items: {
+              type: "object",
+              properties: {
+                title: { type: "string" },
+                kind: { type: "string", enum: Object.keys(BLOCK_KINDS) },
+                start_date: dateStr,
+                end_date: dateStr,
+              },
+              required: ["title", "kind", "start_date", "end_date"],
+              additionalProperties: false,
+            },
+          },
         },
-        required: ["summary", "preference_changes", "add", "remove_session_ids", "fill_open_weeks"],
+        required: ["summary", "preference_changes", "add", "remove_session_ids", "fill_open_weeks", "remove_block_ids", "add_blocks"],
         additionalProperties: false,
       },
     },
@@ -125,7 +142,7 @@ export function childOverview(kid: ChildCalendar, prefs: Preferences, season: nu
         )
         .join("\n")
     : "- (nothing yet)";
-  const blocks = kid.blocks.length ? kid.blocks.map((b) => `- ${b.title} (${b.kind}) ${b.startDate}–${b.endDate}`).join("\n") : "- none";
+  const blocks = kid.blocks.length ? kid.blocks.map((b) => `- block ${b.id}: "${b.title}" (${b.kind}) ${b.startDate}–${b.endDate}`).join("\n") : "- none";
   const gaps = kid.gaps.length ? kid.gaps.map((g) => `- ${g.startDate}–${g.endDate} (${g.days} weekdays${g.partial ? ", partly covered" : ""})`).join("\n") : "- none";
   return [
     `Child: ${kid.nickname}, born ${kid.birthYear}, turns ${kid.age} in ${season}.`,
@@ -150,6 +167,7 @@ RULES
 - Every calendar or preference change goes through propose_changes. The parent must approve it with a button; never say a change has been made. After proposing, briefly say what you proposed – using exactly the names and dates in the "proposed" list that propose_changes returns – and that they can approve or reject it below.
 - Use only session_id values that appeared in search results, activity details, the calendar, or "[Activities shown: ...]" notes. Never guess an id; search again if needed.
 - Confirmed registrations are locked: never propose removing or replacing them.
+- Time away (vacations, trips, grandparents, "no activities" weeks) is listed under "Time away / blocked" with block ids. To remove it use remove_block_ids; to add it use add_blocks. After removing time away, offer to fill the freed weeks.
 - Search results already ignore suggestions (they can be swapped). A result with would_replace_suggestions overlaps those suggestions: to swap, add it with replace_session_id = that suggestion's session_id (and put any further overlapping suggestion in remove_session_ids). An activity runs as separate weekly sessions: for a given week use the session_id whose dates are in that week.
 - Understand the child's tastes from the conversation. When the parent describes what the child likes or dislikes, propose the matching preference_changes (interests / avoid) so future plans use them.
 - If propose_changes reports rejected items, explain the reason in plain words and offer an alternative from search_activities.

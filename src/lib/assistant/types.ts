@@ -24,7 +24,10 @@ export type ActivityCard = {
 export type ProposalOp =
   | { kind: "add"; sessionId: number; replaceSessionId: number | null; replaceTitle?: string | null; card: ActivityCard; reason: string | null }
   | { kind: "remove"; sessionId: number; title: string; startDate: string; endDate: string }
-  | { kind: "preferences"; changes: Partial<Preferences>; summary: string[] };
+  | { kind: "preferences"; changes: Partial<Preferences>; summary: string[] }
+  /** Periodi via (vacanze, viaggi, nonni…) – tabella calendar_blocks. */
+  | { kind: "remove_block"; blockId: number; title: string; startDate: string; endDate: string }
+  | { kind: "add_block"; blockKind: string; title: string; startDate: string; endDate: string };
 
 /** A set of calendar changes waiting for the parent's approval. Nothing is applied before that. */
 export type Proposal = {

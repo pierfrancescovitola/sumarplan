@@ -5,7 +5,7 @@
  */
 import { Fragment, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, Loader2, Minus, Plus, Send, Settings2, Sparkles, X } from "lucide-react";
+import { Check, Loader2, Minus, Plane, Plus, Send, Settings2, Sparkles, X } from "lucide-react";
 import { applyAssistantProposal, sendAssistantMessage } from "@/app/assistant/actions";
 import { addToPlan } from "@/app/actions";
 import { groupOf } from "@/lib/domain/groups";
@@ -85,6 +85,15 @@ function ProposalCard({ p, state, busy, onApprove, onReject }: { p: Proposal; st
                 <Minus className="h-4 w-4 shrink-0 text-rose-700" aria-label="Remove" />
                 <span>
                   Remove <strong>{o.title}</strong> ({fmtRange(o.startDate, o.endDate)})
+                </span>
+              </div>
+            )}
+            {(o.kind === "remove_block" || o.kind === "add_block") && (
+              <div className="flex items-center gap-2 text-sm text-slate-700">
+                <Plane className={`h-4 w-4 shrink-0 ${o.kind === "add_block" ? "text-amber-700" : "text-rose-700"}`} aria-hidden />
+                <span>
+                  {o.kind === "add_block" ? "Add time away: " : "Remove time away: "}
+                  <strong>{o.title}</strong> ({fmtRange(o.startDate, o.endDate)})
                 </span>
               </div>
             )}

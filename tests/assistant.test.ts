@@ -123,7 +123,26 @@ describe("assistant – proposals", () => {
     const a = candidate({ sessionId: 31, ...W1, category: "arts" });
     const inp = input({ candidates: [a], fixed: [fixed({ sessionId: 31, key: "session:31", ...W1, startTime: "09:00", endTime: "16:00", category: "arts", locked: false, personalStatus: "planned" })] });
     const p = buildProposal(inp, propose({ fill_open_weeks: { strategy: "balanced", replace_existing_suggestions: true } }), "p4");
-    expect(p.ops.some((o) => o.kind !== "preferences" && o.sessionId === 31)).toBe(false);
+    expect(p.ops.some((o) => (o.kind === "add" || o.kind === "remove") && o.sessionId === 31)).toBe(false);
+  });
+
+  it("removes time away, and the freed week can be filled in the same proposal", () => {
+    const camp = candidate({ sessionId: 81, ...W2, category: "arts" });
+    const inp = input({ candidates: [camp], blocks: [block({ id: 5, ...W2 })] });
+    expect(checkAdd(inp, 81, null).ok).toBe(false); // blocked by the vacation
+    const p = buildProposal(inp, propose({ remove_block_ids: [5], add: [{ session_id: 81, replace_session_id: null, reason: null }] }), "b1");
+    expect(p.ops.map((o) => o.kind)).toEqual(["remove_block", "add"]);
+    expect(recheckOps(inp, p.ops).ok).toBe(true);
+    expect(recheckOps(input({ candidates: [camp] }), p.ops).ok).toBe(false); // vacation already gone → stale
+  });
+
+  it("adding time away proposes removing suggestions on those days, keeps confirmed ones with a warning", () => {
+    const sugg = fixed({ sessionId: 2, key: "session:2", ...W2, title: "Art camp", locked: false, personalStatus: "planned" });
+    const conf = fixed({ sessionId: 3, key: "session:3", ...W2, startTime: "13:00", endTime: "15:00", title: "Swim", locked: true, personalStatus: "registered" });
+    const p = buildProposal(input({ fixed: [sugg, conf] }), propose({ add_blocks: [{ title: "Trip", kind: "travel", start_date: "2027-06-21", end_date: "2027-06-25" }] }), "b2");
+    expect(p.ops.map((o) => o.kind)).toEqual(["add_block", "remove"]);
+    expect(p.warnings.join(" ")).toMatch(/"Swim".*confirmed/);
+    expect(buildProposal(input(), propose({ add_blocks: [{ title: "x", kind: "travel", start_date: "2026-06-21", end_date: "2026-06-25" }] }), "b3").rejected[0]).toMatch(/summer 2027/);
   });
 
   it("re-checks at approval time: a suggestion confirmed in the meantime can't be removed", () => {

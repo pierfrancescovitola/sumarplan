@@ -63,6 +63,17 @@ export async function applyAssistantProposal(childId: number, proposal: Proposal
     if (p.homeArea && p.homeArea !== own.child.area) await db.update(schema.children).set({ area: p.homeArea }).where(eq(schema.children.id, childId));
   }
 
+  let blocksChanged = 0;
+  for (const op of proposal.ops) {
+    if (op.kind === "remove_block") {
+      await db.delete(schema.calendarBlocks).where(and(eq(schema.calendarBlocks.id, op.blockId), eq(schema.calendarBlocks.childId, childId)));
+      blocksChanged++;
+    } else if (op.kind === "add_block") {
+      await db.insert(schema.calendarBlocks).values({ childId, title: op.title.slice(0, 80), kind: op.blockKind, startDate: op.startDate, endDate: op.endDate, allDay: true, countsAsCovered: op.blockKind === "childcare_arranged" });
+      blocksChanged++;
+    }
+  }
+
   let added = 0;
   let removed = 0;
   const failures: string[] = [];
@@ -88,6 +99,7 @@ export async function applyAssistantProposal(childId: number, proposal: Proposal
   refresh();
   const parts = [
     check.prefs ? "preferences updated" : null,
+    blocksChanged ? `time away updated` : null,
     added ? `${added} activit${added === 1 ? "y" : "ies"} added as suggestion${added === 1 ? "" : "s"}` : null,
     removed ? `${removed} removed` : null,
   ].filter(Boolean);

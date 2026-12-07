@@ -112,6 +112,14 @@ async function main() {
       const removesConfirmed = r4.proposal?.ops.some((o) => o.kind === "remove" && o.sessionId === first.sessionId) ?? false;
       check("never proposes removing a confirmed registration", !removesConfirmed);
     }
+
+    // ---- 5. togliere una vacanza (periodo via) – segnalato dal test manuale nel browser
+    const [vac] = await db.insert(schema.calendarBlocks).values({ childId: kid.id, title: "Family vacation", kind: "vacation", startDate: `${season}-07-20`, endDate: `${season}-07-31`, allDay: true }).returning();
+    const r5 = await runChatForChild(child, [{ role: "user", content: "We cancelled our family vacation, please remove it from the calendar." }]);
+    console.log(`\n[5]\n    ${r5.trace.join("\n    ")}\n${r5.reply}\n`);
+    check("proposes removing the vacation", r5.proposal?.ops.some((o) => o.kind === "remove_block" && o.blockId === vac.id) ?? false, r5.proposal?.rejected.join("; ") ?? "no proposal");
+    const stillThere = (await db.select().from(schema.calendarBlocks).where(eq(schema.calendarBlocks.id, vac.id))).length === 1;
+    check("vacation still there before approval", stillThere);
   } finally {
     await db.delete(schema.households).where(eq(schema.households.id, hh.id));
     await closeDb();

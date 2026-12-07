@@ -8,6 +8,7 @@
 import { PreferencesSchema, type Preferences } from "@/lib/domain/preferences";
 import { CATEGORIES, categoryLabel, isCategory } from "@/lib/domain/taxonomy";
 import { AREAS, isArea } from "@/lib/domain/areas";
+import { BLOCK_KINDS } from "@/lib/domain/status";
 import { addDays, isValidDate, isValidTime, mondayOf, toMinutes, type ISODate } from "@/lib/domain/dates";
 import { STRATEGIES, exclusionReason, findWeekAlternatives, generatePlan } from "@/lib/optimizer/solver";
 import type { FixedItem, OptimizerInput, PlanItem, StrategyKey } from "@/lib/optimizer/types";
@@ -211,7 +212,22 @@ export type ProposeArgs = {
   add: { session_id: number; replace_session_id: number | null; reason: string | null }[];
   remove_session_ids: number[];
   fill_open_weeks: { strategy: StrategyKey; replace_existing_suggestions: boolean } | null;
+  /** Periodi via da togliere (id dal calendario). Opzionale per compatibilità con i test. */
+  remove_block_ids?: number[];
+  /** Nuovi periodi via. */
+  add_blocks?: { title: string; kind: string; start_date: string; end_date: string }[];
 };
+
+const fmtShort = (a: string, b: string) => `${a}–${b}`;
+
+/** Validazione di un nuovo periodo via: date valide, nell'estate del bambino, tipo noto. */
+export function checkBlock(input: OptimizerInput, b: { title: string; kind: string; start_date: string; end_date: string }): string | null {
+  if (!(b.kind in BLOCK_KINDS)) return `Unknown kind of time away "${b.kind}".`;
+  if (!isValidDate(b.start_date) || !isValidDate(b.end_date)) return "Time away needs dates as YYYY-MM-DD.";
+  if (b.end_date < b.start_date) return "Time away must end after it starts.";
+  if (b.start_date.slice(0, 4) !== String(input.season) || b.end_date.slice(0, 4) !== String(input.season)) return `Time away must be in summer ${input.season}.`;
+  return null;
+}
 
 function fixedFromCard(card: ActivityCard, input: OptimizerInput): FixedItem {
   const c = input.candidates.find((x) => x.sessionId === card.sessionId)!;
@@ -284,7 +300,35 @@ export function buildProposal(base: OptimizerInput, args: ProposeArgs, id: strin
     ops.push({ kind: "remove", sessionId, title: f.title, startDate: f.startDate, endDate: f.endDate });
     input.fixed = input.fixed.filter((x) => x.sessionId !== sessionId);
   };
-  for (const sid of new Set(args.remove_session_ids)) removeOne(sid);
+
+  // Periodi via: prima si tolgono (liberano settimane), poi si aggiungono (le attività suggerite in
+  // quei giorni vengono proposte per la rimozione; le iscrizioni confermate restano, con un avviso).
+  for (const bid of new Set(args.remove_block_ids ?? [])) {
+    const b = input.blocks.find((x) => x.id === bid);
+    if (!b) {
+      rejected.push(`Time away ${bid} is not in the calendar.`);
+      continue;
+    }
+    ops.push({ kind: "remove_block", blockId: b.id, title: b.title, startDate: b.startDate, endDate: b.endDate });
+    input = { ...input, blocks: input.blocks.filter((x) => x.id !== bid) };
+  }
+  for (const nb of args.add_blocks ?? []) {
+    const err = checkBlock(input, nb);
+    if (err) {
+      rejected.push(err);
+      continue;
+    }
+    const title = (nb.title || BLOCK_KINDS[nb.kind as keyof typeof BLOCK_KINDS]).slice(0, 80);
+    ops.push({ kind: "add_block", blockKind: nb.kind, title, startDate: nb.start_date, endDate: nb.end_date });
+    input = { ...input, blocks: [...input.blocks, { id: -1 - input.blocks.length, title, kind: nb.kind, startDate: nb.start_date, endDate: nb.end_date, allDay: true, startTime: null, endTime: null, countsAsCovered: nb.kind === "childcare_arranged" }] };
+    for (const f of [...input.fixed]) {
+      if (f.startDate > nb.end_date || f.endDate < nb.start_date) continue;
+      if (f.locked) warnings.add(`"${f.title}" (${fmtShort(f.startDate, f.endDate)}) is confirmed and overlaps the time away – check with the provider.`);
+      else if (f.kind === "session" && f.sessionId) removeOne(f.sessionId);
+    }
+  }
+
+  for (const sid of new Set(args.remove_session_ids)) if (!ops.some((o) => o.kind === "remove" && o.sessionId === sid)) removeOne(sid);
 
   for (const a of args.add) {
     const r = checkAdd(input, a.session_id, a.replace_session_id);
@@ -338,10 +382,17 @@ export function recheckOps(
   base: OptimizerInput,
   ops: ProposalOp[],
 ): { ok: true; prefs: Preferences | null } | { ok: false; error: string } {
-  const input: OptimizerInput = { ...base, fixed: [...base.fixed] };
+  const input: OptimizerInput = { ...base, fixed: [...base.fixed], blocks: [...base.blocks] };
   let prefs: Preferences | null = null;
   for (const op of ops) {
-    if (op.kind === "preferences") {
+    if (op.kind === "remove_block") {
+      if (!input.blocks.some((b) => b.id === op.blockId)) return { ok: false, error: `"${op.title}" is no longer in the calendar.` };
+      input.blocks = input.blocks.filter((b) => b.id !== op.blockId);
+    } else if (op.kind === "add_block") {
+      const err = checkBlock(input, { title: op.title, kind: op.blockKind, start_date: op.startDate, end_date: op.endDate });
+      if (err) return { ok: false, error: err };
+      input.blocks.push({ id: -1 - input.blocks.length, title: op.title, kind: op.blockKind, startDate: op.startDate, endDate: op.endDate, allDay: true, startTime: null, endTime: null, countsAsCovered: op.blockKind === "childcare_arranged" });
+    } else if (op.kind === "preferences") {
       const parsed = PreferencesSchema.safeParse({ ...input.preferences, ...op.changes });
       if (!parsed.success) return { ok: false, error: "The preference change is no longer valid." };
       const p = parsed.data;
@@ -384,6 +435,8 @@ export function mergeProposeArgs(prev: ProposeArgs | null, next: ProposeArgs): P
     add: [...add.values()],
     remove_session_ids: [...new Set([...prev.remove_session_ids, ...next.remove_session_ids])],
     fill_open_weeks: next.fill_open_weeks ?? prev.fill_open_weeks,
+    remove_block_ids: [...new Set([...(prev.remove_block_ids ?? []), ...(next.remove_block_ids ?? [])])],
+    add_blocks: [...(prev.add_blocks ?? []), ...(next.add_blocks ?? [])].filter((b, i, all) => all.findIndex((x) => x.start_date === b.start_date && x.end_date === b.end_date && x.kind === b.kind) === i),
   };
 }
 
@@ -394,7 +447,11 @@ export function describeProposalForModel(p: Proposal): string {
       ? `ADD session ${o.sessionId} "${o.card.title}" ${o.card.startDate}–${o.card.endDate} ${o.card.startTime}–${o.card.endTime}${o.card.priceIsk != null ? ` ${o.card.priceIsk} ISK` : ""}${o.replaceSessionId ? ` (replacing ${o.replaceSessionId})` : ""}`
       : o.kind === "remove"
         ? `REMOVE session ${o.sessionId} "${o.title}" ${o.startDate}–${o.endDate}`
-        : `PREFERENCES ${o.summary.join("; ")}`,
+        : o.kind === "remove_block"
+          ? `REMOVE TIME AWAY "${o.title}" ${o.startDate}–${o.endDate}`
+          : o.kind === "add_block"
+            ? `ADD TIME AWAY "${o.title}" (${o.blockKind}) ${o.startDate}–${o.endDate}`
+            : `PREFERENCES ${o.summary.join("; ")}`,
   );
   return JSON.stringify({
     status: p.ops.length ? "shown_to_parent_waiting_for_approval" : "nothing_to_propose",
