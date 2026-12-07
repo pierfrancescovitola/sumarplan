@@ -6,7 +6,7 @@ import { closeDb } from "@/db";
 async function main() {
   const result = await seedAll({ fictional: process.argv.includes("--fictional") });
   console.log(
-    `Seeded ${result.sources} source definitions. Curated 2026: ${JSON.stringify(result.curated)}.` +
+    `Seeded ${result.sources} source definitions. Curated 2026: ${JSON.stringify(result.curated)}. Provider photos: ${result.providerImages} course(s). Descriptions: ${result.descriptions} course(s). Grouped variants: ${result.grouped} course(s).` +
       (result.demoCourses ? ` Added ${result.demoCourses} fictional demo course(s).` : "") +
       (result.removedFictional ? ` Removed ${result.removedFictional} fictional demo course(s).` : "") +
       (result.dedupeKeys.merged || result.dedupeKeys.updated ? ` Dedupe keys: ${result.dedupeKeys.updated} updated, ${result.dedupeKeys.merged} merged.` : ""),

@@ -75,7 +75,7 @@ export default async function SavedPage(props: PageProps<"/saved">) {
         </div>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {rows.map((r) => <CourseCard key={r.course.id} row={r} saved />)}
+          {rows.map((r, i) => <CourseCard key={r.course.id} row={r} saved eager={i < 4} />)}
         </div>
       )}
 

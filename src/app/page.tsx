@@ -6,11 +6,11 @@ import { ArrowRight, Archive, CalendarCheck, Lock, Plane, Search, Sparkles } fro
 import { getDb, schema } from "@/db";
 import { getHousehold } from "@/lib/session";
 import { catalogueStatuses, getSeasonMode } from "@/lib/season";
-import { countByGroup, listCourses, listMunicipalities } from "@/lib/queries";
+import { countByGroup, listActivities, listMunicipalities } from "@/lib/queries";
 import { GROUPS, GROUP_KEYS, groupOf } from "@/lib/domain/groups";
 import { getSavedCourseIds, setSeason } from "@/app/actions";
 import { GroupTile, btn } from "@/components/ui";
-import { CourseCard } from "@/components/courses/CourseCard";
+import { CourseCard, savedState } from "@/components/courses/CourseCard";
 
 export default function Home() {
   return (
@@ -141,7 +141,7 @@ async function Discover() {
   const statuses = catalogueStatuses(mode);
   const [counts, rows, saved] = await Promise.all([
     countByGroup({ statuses, season: mode.season, historicalMode: mode.historical }),
-    listCourses({ statuses, season: mode.season, historicalMode: mode.historical }),
+    listActivities({ statuses, season: mode.season, historicalMode: mode.historical }),
     getSavedCourseIds(),
   ]);
   // A varied handful: one dated activity per interest group.
@@ -187,7 +187,7 @@ async function Discover() {
             </Link>
           </div>
           <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {featured.map((r) => <CourseCard key={r.course.id} row={r} saved={saved.includes(r.course.id)} />)}
+            {featured.map((r) => <CourseCard key={r.course.id} row={r} {...savedState(r, saved)} />)}
           </div>
         </section>
       )}

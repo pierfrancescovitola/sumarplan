@@ -357,9 +357,83 @@ export async function seedAll(opts: { fictional: boolean }) {
   const keys = await normalizeDedupeKeys(db);
   const { importCuratedOffline } = await import("@/lib/jobs/run");
   const curated = await importCuratedOffline("summer-2026");
+  const providerImages = await applyProviderImages(db);
+  const descriptions = await applyCourseDescriptions(db);
+  const grouped = await applyCourseGroups(db);
   let demo = 0;
   let removed = 0;
   if (opts.fictional) demo = await seedDemo(db);
   else removed = await removeFictionalDemo(db);
-  return { sources: SOURCE_SEEDS.length, curated, demoCourses: demo, removedFictional: removed, dedupeKeys: keys };
+  return { sources: SOURCE_SEEDS.length, curated, providerImages, descriptions, grouped, demoCourses: demo, removedFictional: removed, dedupeKeys: keys };
+}
+
+/**
+ * Attach the English card summary and activity details (data/curated/descriptions-2026.ts) to the
+ * summer 2026 courses. A curated course is found by its provider and name, as the import stores it.
+ */
+export async function applyCourseDescriptions(db: DB): Promise<number> {
+  const { COURSE_DESCRIPTIONS_2026 } = await import("../../data/curated/descriptions-2026");
+  const { CURATED_2026 } = await import("../../data/curated/summer-2026");
+  const byId = new Map(COURSE_DESCRIPTIONS_2026.map((d) => [`${d.page}#${d.key}`, d]));
+  let updated = 0;
+  for (const page of CURATED_2026) {
+    for (const c of page.courses) {
+      const desc = byId.get(`${page.url}#${c.key}`);
+      if (!desc) continue;
+      const [provider] = await db.select({ id: schema.providers.id }).from(schema.providers).where(eq(schema.providers.name, c.provider ?? page.provider));
+      if (!provider) continue;
+      const rows = await db
+        .update(schema.courses)
+        .set({ summary: desc.summary, details: desc.details })
+        .where(and(eq(schema.courses.providerId, provider.id), eq(schema.courses.season, 2026), eq(schema.courses.name, c.name)))
+        .returning({ id: schema.courses.id });
+      updated += rows.length;
+    }
+  }
+  return updated;
+}
+
+/**
+ * Mark the variants of one activity (CuratedCourse.group) so Explore shows them as one card.
+ * The key is namespaced by page URL, so groups never merge across providers' pages.
+ */
+export async function applyCourseGroups(db: DB): Promise<number> {
+  const { CURATED_2026 } = await import("../../data/curated/summer-2026");
+  let updated = 0;
+  for (const page of CURATED_2026) {
+    for (const c of page.courses) {
+      const [provider] = await db.select({ id: schema.providers.id }).from(schema.providers).where(eq(schema.providers.name, c.provider ?? page.provider));
+      if (!provider) continue;
+      const rows = await db
+        .update(schema.courses)
+        .set(c.group ? { groupKey: `${page.url}#${c.group.key}`, groupName: c.group.name, groupNameEn: c.group.nameEn ?? null } : { groupKey: null, groupName: null, groupNameEn: null })
+        .where(and(eq(schema.courses.providerId, provider.id), eq(schema.courses.season, 2026), eq(schema.courses.name, c.name)))
+        .returning({ id: schema.courses.id });
+      if (c.group) updated += rows.length;
+    }
+  }
+  return updated;
+}
+
+/** Attach the providers' own photos (data/curated/images-2026.ts) to their summer 2026 courses. */
+export async function applyProviderImages(db: DB): Promise<number> {
+  const { PROVIDER_IMAGES_2026 } = await import("../../data/curated/images-2026");
+  let updated = 0;
+  for (const img of PROVIDER_IMAGES_2026) {
+    const [provider] = await db.select({ id: schema.providers.id }).from(schema.providers).where(eq(schema.providers.name, img.provider));
+    if (!provider) continue;
+    const rows = await db
+      .select({ id: schema.courses.id, name: schema.courses.name })
+      .from(schema.courses)
+      .where(and(eq(schema.courses.providerId, provider.id), eq(schema.courses.season, 2026)));
+    for (const r of rows) {
+      if (img.courses && !img.courses.includes(r.name)) continue;
+      await db
+        .update(schema.courses)
+        .set({ imageUrl: img.file, imageCredit: img.credit, imageLicense: img.license, imageSourceUrl: img.pageUrl })
+        .where(eq(schema.courses.id, r.id));
+      updated++;
+    }
+  }
+  return updated;
 }

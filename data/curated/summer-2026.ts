@@ -58,6 +58,7 @@ export const CURATED_2026: CuratedPage[] = [
       const times: [string, string] = young ? ["09:00", "12:00"] : ["13:00", "16:00"];
       return {
         key: `workshops-${g}`,
+        group: { key: "workshops", name: "Summer Workshops 2026 – Arts and Music" },
         name: `Summer Workshops 2026 – Arts and Music (${young ? "6–9" : "10–12"} years old)`,
         category: "arts",
         description: "Creative art workshops at the museum: drawing, painting and sculpture; the 22–26 June workshop includes music and singing.",
@@ -188,6 +189,7 @@ export const CURATED_2026: CuratedPage[] = [
       },
       ...(["6-9", "10-13"] as const).map((g) => ({
         key: `dbb-${g}`,
+        group: { key: "dbb", name: "Skapandi sumarskóli DBB", nameEn: "Creative dance summer school" },
         provider: "Dansskóli Birnu Björns",
         name: `Skapandi sumarskóli DBB (${g} ára)`,
         nameEn: `Creative dance summer school (${g})`,
@@ -295,6 +297,7 @@ export const CURATED_2026: CuratedPage[] = [
       ] as const
     ).map(([k, label, times, price]) => ({
       key: `tennis-${k}`,
+      group: { key: "tennis", name: "Tennis- og leikjaskólinn", nameEn: "Tennis & games school" },
       name: `Tennis- og leikjaskólinn (${label})`,
       nameEn: `Tennis & games school (${k === "full" ? "full day" : k === "am" ? "mornings" : "afternoons"})`,
       category: "tennis",
@@ -571,6 +574,7 @@ export const CURATED_2026: CuratedPage[] = [
       ];
       return {
         key: `sumarfjor-${g}`,
+        group: { key: "sumarfjor", name: "Sumarfjör í Húnabyggð", nameEn: "Summer fun programme" },
         name: `Sumarfjör í Húnabyggð (${young ? "yngri hópur" : "eldri hópur"})`,
         nameEn: `Summer fun programme (${young ? "younger" : "older"} group)`,
         category: "day_camp",
@@ -610,6 +614,7 @@ export const CURATED_2026: CuratedPage[] = [
       ] as const
     ).map(([g, ages, ageQ, sess]) => ({
       key: `skapandi-${g}`,
+      group: { key: "skapandi", name: "Skapandi sumarfjör – Creative Summer Fun" },
       name: `Skapandi sumarfjör – Creative Summer Fun (${g.replace("-", "–")} ára)`,
       category: "arts",
       venue: { v: "Klifið, Skólabraut 5, 210 Garðabær", q: "Address: Skólabraut 5, 210 Garðabær" },

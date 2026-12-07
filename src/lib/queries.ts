@@ -5,6 +5,7 @@ import type { DataStatus } from "@/lib/domain/status";
 import { GROUPS, type GroupKey } from "@/lib/domain/groups";
 import { courseStatus } from "@/lib/domain/registration";
 import { addDays } from "@/lib/domain/dates";
+import { groupActivities, type Grouped } from "@/lib/domain/activityGroups";
 
 export type CourseFilters = {
   q?: string;
@@ -72,10 +73,39 @@ export async function listCourses(f: CourseFilters) {
 }
 
 export type CourseRow = Awaited<ReturnType<typeof listCourses>>[number];
+export type ActivityRow = Grouped<CourseRow>;
+
+/**
+ * Like listCourses, but variants of one activity (same group) become one row – for the lists
+ * parents browse. Filters apply per variant first, so a card shows only the variants that match.
+ */
+export async function listActivities(f: CourseFilters): Promise<ActivityRow[]> {
+  return groupActivities(await listCourses(f));
+}
+
+/** All variants of an activity group, with the hours and prices that tell them apart. */
+export async function listGroupVariants(groupKey: string) {
+  const db = await getDb();
+  const cs = await db
+    .select()
+    .from(schema.courses)
+    .where(and(eq(schema.courses.groupKey, groupKey), isNull(schema.courses.duplicateOf)))
+    .orderBy(asc(schema.courses.id));
+  const sessions = cs.length ? await db.select().from(schema.sessions).where(inArray(schema.sessions.courseId, cs.map((c) => c.id))) : [];
+  return cs.map((c) => {
+    const ss = sessions.filter((s) => s.courseId === c.id);
+    const prices = ss.map((s) => s.priceIsk).filter((x): x is number => x != null);
+    return {
+      course: c,
+      times: [...new Set(ss.filter((s) => s.startTime && s.endTime).map((s) => `${s.startTime}–${s.endTime}`))],
+      minPrice: prices.length ? Math.min(...prices) : null,
+    };
+  });
+}
 
 /** Activity counts per interest group for the active season (homepage tiles). */
 export async function countByGroup(f: Pick<CourseFilters, "statuses" | "season" | "historicalMode">): Promise<Record<GroupKey, number>> {
-  const rows = await listCourses(f);
+  const rows = await listActivities(f);
   const counts = Object.fromEntries(Object.keys(GROUPS).map((g) => [g, 0])) as Record<GroupKey, number>;
   for (const r of rows) for (const g of Object.keys(GROUPS) as GroupKey[]) if ((GROUPS[g].categories as readonly string[]).includes(r.course.category ?? "")) counts[g]++;
   return counts;
